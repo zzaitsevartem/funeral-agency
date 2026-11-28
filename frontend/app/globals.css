@@ -1183,3 +1183,167 @@
  .storefront-body .product-description h2 { font-family:Kreadon,Arial,sans-serif; font-size:18px; font-weight:700; }
  .storefront-body .variant-panel h2,.storefront-body .product-delivery-card h2 { font-family:Kreadon,Arial,sans-serif; font-size:20px; font-weight:700; }
 }
+
+
+/* Public storefront palette and short-page flow */
+.storefront-body {
+  --biege: #f5f5f5;
+  --green: #047857;
+  --green-white: #f5f5f5;
+  --black: #171717;
+  --paper: #fff;
+  --muted: #525252;
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  color: var(--black);
+  background: #fff;
+}
+.storefront-body .v-header { flex: 0 0 auto; }
+.storefront-body .site-main { flex: 1 0 auto; min-height: 0; padding-bottom: 0; }
+.storefront-body .site-footer { flex: 0 0 auto; width: 100%; margin-top: 0; background: #f5f5f5; }
+.storefront-body .home-product-section,
+.storefront-body .home-package-card,
+.storefront-body .home-product-banner,
+.storefront-body .contact-info,
+.storefront-body .contact-law,
+.storefront-body .pickup-map { background-color: #f5f5f5; }
+.storefront-body .home-product-section { background: #f5f5f5; }
+.storefront-body .home-help-card,
+.storefront-body .home-assistance-banner article:first-child { background-color: #fff; background-image: none; }
+.storefront-body .home-social-description { color: #171717; background: #f5f5f5; }
+.storefront-body .home-social-description h2 { color: #171717; }
+.storefront-body .home-package-tabs button.active { background: #f5f5f5; }
+.storefront-body .home-product-banner::before { background: #f5f5f5; }
+.storefront-body .home-product-banner::after { background-image: none; }
+.storefront-body .home-help-card ol li::before { color: #047857; }
+.storefront-body .home-help-card ol li,
+.storefront-body .home-help-phones a,
+.storefront-body .home-package-tabs button { border-color: #d4d4d4; }
+.storefront-body .home-category:hover,
+.storefront-body .home-mission-item:hover,
+.storefront-body .category-card:hover { background: #f5f5f5; border-color: #d4d4d4; }
+.storefront-body .catalog-subcategories > a,
+.storefront-body .catalog-side a.current,
+.storefront-body .catalog-sort a[aria-current=true] { color: #171717; }
+.storefront-body .catalog-subcategories > a { border-color: #d4d4d4; }
+.storefront-body .v-header .v-open-catalog-menu-btn-desktop,
+.storefront-body .v-btn.green,
+.storefront-body .home-package-cta { border-color: #171717; background: #171717; color: #fff; }
+.storefront-body .v-header .v-open-catalog-menu-btn-desktop:hover,
+.storefront-body .v-btn.green:hover { background: #404040; color: #fff; }
+.storefront-body .v-btn:not(.green) { border-color: #d4d4d4; color: #171717; }
+.storefront-body .v-btn:not(.green):hover { background: #f5f5f5; color: #171717; }
+.storefront-body .v-close-catalog-menu-btn { background: #f5f5f5; color: #171717; }
+.storefront-body .v-header-catalog-menu-wrapper .v-close-catalog-menu-btn { background: #f5f5f5; color: #171717; }
+.storefront-body .catalog-search-suggestion-price,
+.storefront-body .catalog-search-all { color: #047857; }
+.storefront-body .v-header-mobile-menu { background: #f5f5f5; }
+.storefront-body .v-header-mobile-menu-close { color: #171717; }
+.storefront-body .contact-call { background: #f5f5f5; }
+.storefront-body .contact-portrait {
+  background: radial-gradient(ellipse at 48% 43%, #d4d4d4 0 32%, transparent 32.5%), radial-gradient(ellipse at 64% 68%, #d4d4d4 0 39%, transparent 39.5%), #f5f5f5;
+}
+.storefront-body .contact-icon { color: #047857; }
+.storefront-body .contact-consent a,
+.storefront-body .contact-call > a { color: #047857; }
+.storefront-body .contact-call > a { border-color: #d4d4d4; }
+.storefront-body .home-story-image,
+.storefront-body .home-social-links > a { border-color: #d4d4d4; }
+.storefront-body .publication-actions > div span { color: #525252; }
+.storefront-body .publication-actions .v-btn { border-color: #d4d4d4; color: #171717; }
+.storefront-body .catalog-facet > summary { border-color: #d4d4d4; }
+.storefront-body .catalog-title-band { background: #f5f5f5; }
+.storefront-body .content-title-band { background: #f5f5f5; }
+.storefront-body .catalog-title-inner h1 { color: #171717; }
+.storefront-body .tariff-row:nth-child(even),
+.storefront-body .tariff-heading { background: #f5f5f5 !important; }
+.storefront-body .home-assistance-banner article:last-child { background: #171717; }
+.storefront-body .home-assistance-banner article:last-child h2 { color: #ecfdf5; }
+.storefront-body .choice-grid a,
+.storefront-body .article-grid a { background: #f5f5f5; color: #171717; }
+.storefront-body .choice-grid span,
+.storefront-body .article-grid span { color: #525252; }
+
+/* Visual review fixes: short empty catalogs and home cards */
+.storefront-body { background: #f5f5f5; }
+.storefront-body .site-main { background: #fff; }
+.storefront-body .site-main:has(.catalog-results .empty-state) { min-height: calc(100svh - 120px); }
+.storefront-body .site-footer { background: #f5f5f5; }
+.storefront-body .home-blog-feature::after,
+.storefront-body .home-blog-secondary > a::after {
+  background: linear-gradient(0deg, rgba(0, 0, 0, .72), rgba(0, 0, 0, .2));
+}
+.storefront-body .home-blog-feature > span,
+.storefront-body .home-blog-secondary > a > span,
+.storefront-body .home-blog-feature small,
+.storefront-body .home-blog-secondary small { color: #fff !important; }
+.storefront-body .home-product-section .in-catalog-btn,
+.storefront-body .home-help-contact,
+.storefront-body .home-package-card details summary { color: #047857; }
+.storefront-body .home-product-section .in-catalog-btn,
+.storefront-body .home-help-contact { border-color: #d4d4d4; }
+.storefront-body .home-package-price strong { color: #047857; }
+.storefront-body .home-package-card.optimal { border-color: #d4d4d4; }
+@media (max-width: 768px) {
+  .storefront-body .site-footer { padding-bottom: 25px; }
+}
+.storefront-body .product-detail-title-band { background: #f5f5f5; }
+.storefront-body .product-detail-title-inner h1 { color: #171717; }
+.storefront-body .cart-empty-state .v-btn { border-color: #d4d4d4; color: #171717; }
+
+/* Header controls stay legible after the reference stylesheets load. */
+.storefront-body .v-header .v-city-selection-wrapper button,
+.storefront-body .v-mobile-header-meta .v-mobile-cities button {
+  color: #171717 !important;
+  background: transparent !important;
+}
+.storefront-body .v-header .v-city-selection-wrapper button.active,
+.storefront-body .v-mobile-header-meta .v-mobile-cities button.active {
+  color: #171717 !important;
+  background: #f5f5f5 !important;
+  box-shadow: inset 0 0 0 1px #d4d4d4;
+}
+.storefront-body .v-header .v-city-selection-wrapper button:hover,
+.storefront-body .v-mobile-header-meta .v-mobile-cities button:hover {
+  color: #171717 !important;
+  background: #f5f5f5 !important;
+}
+.storefront-body .v-header .v-city-selection-wrapper button.active:hover,
+.storefront-body .v-mobile-header-meta .v-mobile-cities button.active:hover {
+  box-shadow: inset 0 0 0 1px #d4d4d4;
+}
+.storefront-body .v-header .v-city-selection-wrapper button:active,
+.storefront-body .v-mobile-header-meta .v-mobile-cities button:active {
+  color: #171717 !important;
+  background: #e5e5e5 !important;
+}
+.storefront-body .v-header .v-city-selection-wrapper button:focus-visible,
+.storefront-body .v-mobile-header-meta .v-mobile-cities button:focus-visible {
+  color: #171717 !important;
+  background: #fff !important;
+  outline: 2px solid #171717 !important;
+  outline-offset: 2px !important;
+}
+.storefront-body .v-header .city-pin,
+.storefront-body .v-mobile-header-meta .city-pin { color: #171717 !important; }
+.storefront-body .v-header .v-open-catalog-menu-btn-desktop,
+.storefront-body .v-header .v-open-catalog-menu-btn-desktop:hover,
+.storefront-body .v-header .v-open-catalog-menu-btn-desktop:focus,
+.storefront-body .v-header .v-open-catalog-menu-btn-desktop:focus-visible,
+.storefront-body.desktop-menu-open .v-header .v-open-catalog-menu-btn-desktop {
+  color: #fff !important;
+  background: #171717 !important;
+}
+.storefront-body .v-header .v-open-catalog-menu-btn-desktop:hover,
+.storefront-body.desktop-menu-open .v-header .v-open-catalog-menu-btn-desktop:hover {
+  background: #404040 !important;
+}
+.storefront-body .v-header .v-open-catalog-menu-btn-desktop:active {
+  color: #fff !important;
+  background: #262626 !important;
+}
+.storefront-body .v-header .v-open-catalog-menu-btn-desktop:focus-visible {
+  outline: 2px solid #171717 !important;
+  outline-offset: 2px !important;
+}

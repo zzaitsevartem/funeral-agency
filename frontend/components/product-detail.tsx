@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { Category, Product } from "@/lib/catalog-shared";
 import { formatPrice } from "@/lib/catalog-shared";
 import { Breadcrumbs, ProductGrid } from "@/components/storefront";
+import orderStyles from "@/components/product-order.module.css";
 
 const descriptionHeadings = new Set(["Основа", "Состав композиции", "Форма", "Размер", "Назначение"]);
 
@@ -49,7 +50,7 @@ export function ProductDetail({ product, categories, relatedProducts = [] }: { p
     finally { setBusy(false); }
   }
 
-  return <div className="product-detail-page">
+  return <div className={`product-detail-page ${orderStyles.productDetailPage}`}>
       <header className="product-detail-title-band"><div className="product-detail-title-inner">
         <Breadcrumbs items={[{name:"Каталог",href:"/catalog/"}, ...categoryTrail.map(item => ({name:item.name,href:item.path})), {name:product.name}]} />
         <h1>{product.name}</h1>
@@ -84,24 +85,33 @@ export function ProductDetail({ product, categories, relatedProducts = [] }: { p
         </aside>
       </div>
       {relatedProducts.length > 0 && <section className="section-block"><div className="section-heading"><h2>Похожие товары</h2></div><ProductGrid products={relatedProducts} /></section>}
-    {quickOpen && <QuickOrderModal product={product} variantId={variantId || undefined} onClose={() => setQuickOpen(false)} onDone={id => router.push(`/order/${encodeURIComponent(id)}/`)} />}
+    {quickOpen && <QuickOrderModal product={product} variantId={variantId || undefined} onClose={() => setQuickOpen(false)} onDone={id => router.push(`/order/${encodeURIComponent(id)}/?kind=inquiry`)} />}
   </div>;
 }
 
 function QuickOrderModal({ product, variantId, onClose, onDone }: { product: Product; variantId?: string; onClose:()=>void; onDone:(id:string)=>void }) {
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+7");
   const [assistance, setAssistance] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  function normalizePhone(value: string) {
+    const digits = value.replace(/\D/g, "");
+    const hasCountryPrefix = value.trim().startsWith("+7") || (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8")));
+    const national = (hasCountryPrefix ? digits.slice(1) : digits).slice(0, 10);
+    return national.length === 10 ? `+7${national}` : null;
+  }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError("");
+    event.preventDefault(); setError("");
+    const normalizedPhone = normalizePhone(phone);
+    if (!normalizedPhone) { setError("Введите 10 цифр номера телефона"); return; }
+    setPhone(normalizedPhone); setBusy(true);
     try {
-      const response = await fetch("/api/orders/quick", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({productId:product.id,variantId,phone,assistance,consent:true})});
+      const response = await fetch("/api/orders/quick", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({productId:product.id,variantId,phone:normalizedPhone,assistance,consent:true})});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Не удалось отправить заявку");
       onDone(result.id);
     } catch (err) { setError(err instanceof Error ? err.message : "Не удалось отправить заявку"); }
     finally { setBusy(false); }
   }
-  return <div className="quick-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}><section className="quick-modal" role="dialog" aria-modal="true" aria-labelledby="quick-title"><div className="panel-header"><h2 id="quick-title">Купить в 1 клик</h2><button className="panel-close" aria-label="Закрыть" onClick={onClose}>×</button></div><p>{product.name}</p><form onSubmit={submit}><label className="form-field">Телефон<input required type="tel" autoComplete="tel" placeholder="+7" value={phone} onChange={event => setPhone(event.target.value)} /></label><label><input type="checkbox" checked={assistance} onChange={event => setAssistance(event.target.checked)} /> Нужна помощь с организацией погребения</label><label><input required type="checkbox" /> Согласен на обработку персональных данных</label><button className="v-btn green" disabled={busy}>{busy ? "Отправляем…" : "Отправить заявку"}</button>{error && <p className="error-message" role="alert">{error}</p>}</form></section></div>;
+  return <div className="quick-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}><section className="quick-modal" role="dialog" aria-modal="true" aria-labelledby="quick-title"><div className="panel-header"><h2 id="quick-title">Купить в 1 клик</h2><button className="panel-close" aria-label="Закрыть" onClick={onClose}>×</button></div><p>{product.name}</p><form onSubmit={submit}><label className="form-field">Телефон<input required type="tel" autoComplete="tel" inputMode="tel" value={phone} onChange={event => setPhone(event.target.value)} onBlur={event => { const normalized = normalizePhone(event.target.value); if (normalized) setPhone(normalized); }} /></label><label><input type="checkbox" checked={assistance} onChange={event => setAssistance(event.target.checked)} /> Нужна помощь с организацией погребения</label><label><input required type="checkbox" /> Согласен на обработку персональных данных</label><button className="v-btn green" disabled={busy}>{busy ? "Отправляем…" : "Отправить заявку"}</button>{error && <p className="error-message" role="alert">{error}</p>}</form></section></div>;
 }

@@ -176,7 +176,7 @@ export function SiteHeader() {
       </div>
       <div className="v-container bottom">
         <button className="v-open-catalog-menu-btn-mobile" onClick={toggleMenu} aria-label="Открыть меню каталога">
-          <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true"><path d="M12 16L32 16M12 22H26M12 28H32" stroke="#496C2E" strokeWidth="1.2" strokeLinecap="round" /></svg>
+          <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true"><path d="M12 16L32 16M12 22H26M12 28H32" stroke="#047857" strokeWidth="1.2" strokeLinecap="round" /></svg>
         </button>
         <Link href="/" className="logo" aria-label="Завод Фаворит — на главную"><img src="/local/templates/FAVORITE_LK/assets/svg/logo_n.svg" alt="Завод Фаворит" width="200" height="50" /></Link>
         <div className="v-city-selection-wrapper" aria-label="Город доставки">
@@ -189,10 +189,10 @@ export function SiteHeader() {
         </button>
         <div className={`v-header-search ${searchOpen ? "search-active" : ""}`}>
           <button className="v-open-header-search-btn" onClick={() => setSearchOpen(value => !value)} aria-label="Открыть поиск">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10.875 18.75C15.2242 18.75 18.75 15.2242 18.75 10.875C18.75 6.52576 15.2242 3 10.875 3C6.52576 3 3 6.52576 3 10.875C3 15.2242 6.52576 18.75 10.875 18.75Z" stroke="#496C2E" strokeWidth="1.5" strokeLinecap="round"/><path d="M16.4438 16.4438L21.0001 21.0001" stroke="#496C2E" strokeWidth="1.5" strokeLinecap="square"/></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10.875 18.75C15.2242 18.75 18.75 15.2242 18.75 10.875C18.75 6.52576 15.2242 3 10.875 3C6.52576 3 3 6.52576 3 10.875C3 15.2242 6.52576 18.75 10.875 18.75Z" stroke="#047857" strokeWidth="1.5" strokeLinecap="round"/><path d="M16.4438 16.4438L21.0001 21.0001" stroke="#047857" strokeWidth="1.5" strokeLinecap="square"/></svg>
           </button>
           <form className="v-search-input-block" onSubmit={submitSearch} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSuggestionsOpen(false); }}>
-            <button type="submit" className="search-icon-desktop" aria-label="Найти"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M9.0625 15.625C12.6869 15.625 15.625 12.6869 15.625 9.0625C15.625 5.43813 12.6869 2.5 9.0625 2.5C5.43813 2.5 2.5 5.43813 2.5 9.0625C2.5 12.6869 5.43813 15.625 9.0625 15.625Z" stroke="#242623" strokeWidth="1.5" strokeLinecap="round"/><path d="M13.7031 13.7031L17.5 17.5" stroke="#242623" strokeWidth="1.5"/></svg></button>
+            <button type="submit" className="search-icon-desktop" aria-label="Найти"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M9.0625 15.625C12.6869 15.625 15.625 12.6869 15.625 9.0625C15.625 5.43813 12.6869 2.5 9.0625 2.5C5.43813 2.5 2.5 5.43813 2.5 9.0625C2.5 12.6869 5.43813 15.625 9.0625 15.625Z" stroke="#171717" strokeWidth="1.5" strokeLinecap="round"/><path d="M13.7031 13.7031L17.5 17.5" stroke="#171717" strokeWidth="1.5"/></svg></button>
             <input value={query} onFocus={() => suggestions.length && setSuggestionsOpen(true)} onChange={event => { setQuery(event.target.value); setSuggestionsOpen(true); }} type="search" className="v-header-search-input-field" aria-label="Поиск по каталогу" aria-autocomplete="list" aria-controls="catalog-search-suggestions" aria-expanded={suggestionsOpen && suggestions.length > 0} placeholder="Поиск" />
             {suggestionsOpen && suggestions.length > 0 && <div className="catalog-search-suggestions" id="catalog-search-suggestions" role="listbox" aria-label="Подходящие товары">
               {suggestions.map(product => <Link key={product.id} role="option" aria-selected="false" href={product.path} className="catalog-search-suggestion" onClick={() => setSuggestionsOpen(false)}>
@@ -206,7 +206,7 @@ export function SiteHeader() {
           <button className="v-close-mobile-search" onClick={() => setSearchOpen(false)}>отмена</button>
         </div>
         <Link href="/personal/cart/" className="v-header-basket-wrapper" aria-label={`Корзина, товаров: ${cartCount}`}>
-          <span className="icon-wrapper"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M21 6H27C27.5523 6 28 6.44772 28 7V25C28 25.5523 27.5523 26 27 26H5C4.44772 26 4 25.5523 4 25V7C4 6.44772 4.44772 6 5 6H16" stroke="#496C2E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/><path d="M12 10V5C12 2.79086 13.7909 1 16 1C18.2091 1 20 2.79086 20 5V10" stroke="#496C2E" strokeWidth="1.5" strokeLinecap="round"/></svg><span className="basket-count">{cartCount}</span></span>
+          <span className="icon-wrapper"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M21 6H27C27.5523 6 28 6.44772 28 7V25C28 25.5523 27.5523 26 27 26H5C4.44772 26 4 25.5523 4 25V7C4 6.44772 4.44772 6 5 6H16" stroke="#047857" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/><path d="M12 10V5C12 2.79086 13.7909 1 16 1C18.2091 1 20 2.79086 20 5V10" stroke="#047857" strokeWidth="1.5" strokeLinecap="round"/></svg><span className="basket-count">{cartCount}</span></span>
           <span className="name">Корзина</span>
         </Link>
       </div>
@@ -277,7 +277,7 @@ export function SiteFooter() {
           <a href="https://dzen.ru/zavod_favorit" aria-label="Дзен"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-.2 5.4-1.2 8.8-9 9 .2 1 .2 1.3 0 2 5.4.2 8.8 1.2 9 9 1-.2 1.3-.2 2 0 .2-5.4 1.2-8.8 9-9-.2-1-.2-1.3 0-2-5.4-.2-8.8-1.2-9-9-1 .2-1.3.2-2 0Z"/></svg></a>
         </div>
       </div>
-      <div className="v-footer-links"><span className="copy">© 2026, «Фаворит-ритуал»</span><Link href="/usloviya-soglasheniya/">Условия соглашения</Link><Link href="/politika-bezopasnosti/">Политика безопасности</Link><span className="dev">Сделано в Вилке</span></div>
+      <div className="v-footer-links"><span className="copy">© 2026, «Фаворит-ритуал»</span><Link href="/usloviya-soglasheniya/">Условия соглашения</Link><Link href="/politika-bezopasnosti/">Политика безопасности</Link></div>
     </div>
   </footer>;
 }

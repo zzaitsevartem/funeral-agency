@@ -928,6 +928,17 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
   router.use("/admin", admin);
   router.get("/admin/contact-requests", listContactRequestsHandler(prisma));
   router.get("/admin/contact-requests/:id", getContactRequestHandler(prisma));
+  router.delete("/admin/contact-requests/:id", async (req, res, next) => {
+    try {
+      const result = await prisma.contactRequest.deleteMany({
+        where: { id: req.params.id },
+      });
+      if (!result.count) return fail(res, 404, "Обращение не найдено");
+      res.status(204).end();
+    } catch (e) {
+      next(e);
+    }
+  });
   router.get("/admin/categories", async (_req, res, next) => {
     try {
       const items = await prisma.category.findMany({
@@ -1211,6 +1222,19 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
       next(e);
     }
   });
+  router.delete("/admin/products/:id/permanent", async (req, res, next) => {
+    try {
+      const product = await prisma.product.findUnique({
+        where: { id: req.params.id },
+        select: { id: true },
+      });
+      if (!product) return fail(res, 404, "Товар не найден");
+      await prisma.product.delete({ where: { id: product.id } });
+      res.status(204).end();
+    } catch (e) {
+      next(e);
+    }
+  });
   router.get("/admin/orders", async (req, res, next) => {
     try {
       const page = Math.max(1, Number(req.query.page) || 1),
@@ -1256,44 +1280,19 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
       next(e);
     }
   });
-  router.get("/admin/payments", async (_req, res, next) => {
+  router.delete("/admin/orders/:id/permanent", async (req, res, next) => {
     try {
-      const items = await prisma.payment.findMany({
-        include: {
-          order: {
-            select: {
-              id: true,
-              number: true,
-              total: true,
-              paymentStatus: true,
-              createdAt: true,
-            },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-      });
-      res.json({ items, total: items.length });
-    } catch (e) {
-      next(e);
-    }
-  });
-  router.get("/admin/payments/:id", async (req, res, next) => {
-    try {
-      const item = await prisma.payment.findUnique({
+      const order = await prisma.order.findUnique({
         where: { id: req.params.id },
-        include: {
-          order: {
-            select: {
-              id: true,
-              number: true,
-              total: true,
-              paymentStatus: true,
-            },
-          },
-        },
+        select: { id: true },
       });
-      if (!item) return fail(res, 404, "Платёж не найден");
-      res.json(item);
+      if (!order) return fail(res, 404, "Заказ не найден");
+      await prisma.$transaction(async (tx) => {
+        await tx.payment.deleteMany({ where: { orderId: order.id } });
+        await tx.orderLine.deleteMany({ where: { orderId: order.id } });
+        await tx.order.delete({ where: { id: order.id } });
+      });
+      res.status(204).end();
     } catch (e) {
       next(e);
     }
@@ -1336,6 +1335,17 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
           data,
         }),
       );
+    } catch (e) {
+      next(e);
+    }
+  });
+  router.delete("/admin/delivery/:id", async (req, res, next) => {
+    try {
+      const result = await prisma.deliveryOption.deleteMany({
+        where: { id: req.params.id },
+      });
+      if (!result.count) return fail(res, 404, "Тариф доставки не найден");
+      res.status(204).end();
     } catch (e) {
       next(e);
     }
@@ -1392,7 +1402,10 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
   });
   router.delete("/admin/pages/:id", async (req, res, next) => {
     try {
-      await prisma.contentPage.delete({ where: { id: req.params.id } });
+      const result = await prisma.contentPage.deleteMany({
+        where: { id: req.params.id },
+      });
+      if (!result.count) return fail(res, 404, "Страница не найдена");
       res.status(204).end();
     } catch (e) {
       next(e);

@@ -7,12 +7,15 @@ import type { Product } from "@/lib/catalog-shared";
 import { formatPrice } from "@/lib/catalog-shared";
 import { Breadcrumbs } from "@/components/storefront";
 import { ContentTitleBand } from "@/components/page-title";
+import orderStyles from "@/components/product-order.module.css";
 
 type CartLine = { lineId:string; productId:string; variantId?:string|null; product:Product; quantity:number; unitPrice:number; total:number };
 type Cart = { items:CartLine[]; subtotal:number; count:number };
 type DeliveryOption = { id:"courier"|"pickup"; name:string; description?:string; price:number; freeFrom?:number|null };
 type CheckoutOptions = { delivery:DeliveryOption[]; payment:{id:"cash"|"online";name:string}[] };
 const blankCart: Cart = { items:[], subtotal:0, count:0 };
+const orderStatusLabels: Record<string,string> = { new:"Новый", pending:"В обработке", processing:"В обработке", completed:"Завершён", cancelled:"Отменён" };
+const paymentStatusLabels: Record<string,string> = { pending:"Ожидает оплаты", paid:"Оплачено", failed:"Не оплачено", refunded:"Возвращено" };
 
 export function CartPage() {
   const [cart,setCart] = useState<Cart>(blankCart);
@@ -57,7 +60,7 @@ export function CheckoutPage() {
       <h2>Контактные данные</h2><div className="form-grid"><label className="form-field">Имя<input name="name" required autoComplete="name" /></label><label className="form-field">Email<input name="email" type="email" required autoComplete="email" /></label><label className="form-field">Телефон<input name="phone" type="tel" defaultValue="+7" required autoComplete="tel" /></label><label className="form-field">Город<input name="city" defaultValue="Москва" required autoComplete="address-level2" /></label>{delivery==="courier"&&<label className="form-field full">Адрес<input name="address" required autoComplete="street-address" /></label>}<label className="form-field full">Комментарий<textarea name="comment" /></label></div>
       <h2>Способ доставки</h2><div className="radio-list" role="group" aria-label="Способ доставки">{options.delivery.map(option=><label className="radio-card" key={option.id}><input type="radio" name="delivery" value={option.id} checked={delivery===option.id} onChange={()=>setDelivery(option.id)} /><span><strong>{option.name}</strong>{option.description&&<><br/>{option.description}</>}</span></label>)}</div>
       <h2>Способ оплаты</h2><div className="radio-list" role="group" aria-label="Способ оплаты">{options.payment.map(option=><label className="radio-card" key={option.id}><input type="radio" name="payment" value={option.id} checked={payment===option.id} onChange={()=>setPayment(option.id)} /><span>{option.name}{option.id==="online"&&<small className="notice">Только тестовая оплата. Деньги не списываются.</small>}</span></label>)}</div>
-      <label className="consent"><input name="consent" type="checkbox" required /> Соглашаюсь на <Link href="/politika-bezopasnosti/">обработку персональных данных</Link></label>{error&&<p className="error-message" role="alert">{error}</p>}<button className="v-btn green" disabled={busy} data-testid="checkout-submit">{busy?"Оформляем…":"Подтвердить заказ"}</button>
+      <label className="consent"><input name="consent" type="checkbox" required aria-label="Согласие на обработку персональных данных" data-testid="checkout-consent" /> Даю согласие на <Link href="/politika-bezopasnosti/">обработку персональных данных</Link></label>{error&&<p className="error-message" role="alert">{error}</p>}<button className="v-btn green" disabled={busy} data-testid="checkout-submit">{busy?"Оформляем…":"Подтвердить заказ"}</button>
     </form><aside className="order-summary"><h2>Ваш заказ</h2>{cart.items.map(line=><div className="summary-line" key={line.lineId}><span>{line.product.name} × {line.quantity}</span><strong>{formatPrice(line.total)}</strong></div>)}<div className="summary-line"><span>Доставка</span><strong>{deliveryPrice?formatPrice(deliveryPrice):"Бесплатно"}</strong></div><div className="summary-total"><span>Итого</span><strong>{formatPrice(cart.subtotal+deliveryPrice)}</strong></div></aside></div>}
   </main></>;
 }
@@ -70,9 +73,9 @@ export function PaymentPage({ reference }: { reference:string }) {
   return <div className="page-wrap"><Breadcrumbs items={[{name:"Тестовая оплата"}]} /><section className="payment-result"><h1 className="page-title">Тестовая оплата</h1><p data-testid="test-payment-status">{status}</p>{status.includes("ожидает")&&<div className="product-actions"><button className="v-btn green" disabled={busy} onClick={()=>void pay("paid")}>Оплатить тестовый заказ</button><button className="v-btn outline" disabled={busy} onClick={()=>void pay("failed")}>Отметить как неуспешный</button></div>}{status.includes("успешно")&&<Link className="v-btn green" href="/personal/cart/">Вернуться в магазин</Link>}</section></div>;
 }
 
-export function OrderResultPage({ id }: {id:string}) {
+export function OrderResultPage({ id, inquiry = false }: {id:string; inquiry?:boolean}) {
   const [order,setOrder]=useState<{number:string;status:string;paymentStatus:string;total:number}|null>(null);
   const [message,setMessage]=useState("Загружаем заказ…");
   useEffect(()=>{fetch(`/api/orders/${encodeURIComponent(id)}`).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"Заказ не найден");setOrder(data);setMessage("");}).catch(err=>setMessage(err.message));},[id]);
-  return <div className="page-wrap"><Breadcrumbs items={[{name:"Заказ"}]} /><section className="order-success"><h1 className="page-title">Заказ принят</h1>{order?<><p>Номер заказа: <strong>{order.number}</strong></p><p>Статус: {order.status}</p><p>Оплата: {order.paymentStatus}</p><p>Сумма: {formatPrice(order.total)}</p></>:<p role="status">{message}</p>}<Link className="v-btn outline" href="/catalog/">Вернуться в каталог</Link></section></div>;
+  return <div className={`page-wrap ${orderStyles.confirmationPage}`}><Breadcrumbs items={[{name:"Заказ"}]} /><section className={orderStyles.confirmation} aria-labelledby="order-confirmation-title"><h1 id="order-confirmation-title">Заказ принят</h1>{order?<><dl className={orderStyles.orderRows}><div><dt>Номер заказа</dt><dd>{order.number}</dd></div><div><dt>Статус заказа</dt><dd>{orderStatusLabels[order.status] || order.status}</dd></div>{!inquiry&&<div><dt>Статус оплаты</dt><dd>{paymentStatusLabels[order.paymentStatus] || order.paymentStatus}</dd></div>}<div><dt>Сумма заказа</dt><dd>{formatPrice(order.total)}</dd></div></dl></>:<p className={orderStyles.orderMessage} role="status">{message}</p>}<Link className={`v-btn outline ${orderStyles.returnButton}`} href="/catalog/">Вернуться в каталог</Link></section></div>;
 }

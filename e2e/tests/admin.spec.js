@@ -30,7 +30,7 @@ async function createAndCheckCatalogFixture(page, id) {
   await page.getByLabel('Название товара').fill(product);
   await page.getByLabel('Артикул').fill(`E2E-${id}`);
   await page.getByLabel('Цена, ₽').fill('1234');
-  await page.getByLabel('Адрес страницы').fill(`e2e-product-${id}`);
+  await page.getByLabel('Часть адреса страницы').fill(`e2e-product-${id}`);
   const categoryInput = page.getByRole('combobox', { name: 'Категория' });
   await categoryInput.fill(category);
   await page.getByRole('option', { name: category }).click();

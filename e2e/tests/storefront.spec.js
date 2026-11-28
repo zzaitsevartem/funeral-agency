@@ -67,16 +67,14 @@ for (const delivery of ['Самовывоз', 'Курьер']) {
   });
 }
 
-test('тестовая онлайн-оплата видна менеджеру', async ({ page }) => {
+test('тестовая онлайн-оплата проходит, а раздел платежей скрыт от администратора', async ({ page }) => {
   const order = await checkout(page, 'Самовывоз', 'Тестовая оплата');
   await page.getByRole('button', { name: 'Оплатить тестовый заказ' }).click();
   await expect(page.getByText('Оплата прошла успешно')).toBeVisible();
   const number = order.number;
   expect(number).toBeTruthy();
   await login(page);
-  await page.getByRole('menuitem', { name: 'Платежи' }).click();
-  const row = page.getByRole('row').filter({ hasText: number });
-  await expect(row).toContainText('Оплачен');
+  await expect(page.getByRole('menuitem', { name: 'Платежи' })).toHaveCount(0);
 });
 
 test('мобильные меню и полноэкранный фильтр', async ({ page }) => {

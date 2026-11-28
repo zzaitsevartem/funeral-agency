@@ -17,4 +17,4 @@ ENV NODE_ENV=production
 RUN install -d -o node -g node /app/uploads
 USER node
 EXPOSE 4000
-CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node prisma/seed.mjs && exec node dist/src/server.js"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec node dist/src/server.js"]
