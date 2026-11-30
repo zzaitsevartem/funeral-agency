@@ -130,7 +130,7 @@ const knownNames = new Map([
   ["seriya_italiya_1", "Серия Италия 1"],
   ["seriya_klassika_1", "Серия Классика 1"],
   ["seriya_pegas_1", "Серия Пегас 1"],
-  ["seriya_piter_1", "Серия Питер 1"],
+  ["seriya_lak_1", "Лакированная серия № 1"],
   ["seriya_standart_1", "Серия Стандарт 1"],
   ["seriya_uzornyy", "Серия Узорный"],
   ["groby_belye", "Гробы белые"],

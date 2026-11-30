@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+import { baseCity, business, businessPhones, deliveryCities } from "@/lib/business";
 import { formatPrice, referenceCategories, type Category, type Product } from "@/lib/catalog-shared";
+import { setDeliveryCity, useDeliveryCity } from "@/lib/delivery-city";
 
 const topLinks = [
   ["Каталог", "/catalog/"],
   ["О заводе", "/company/"], ["Доставка и оплата", "/company/usloviya-dostavki/"],
   ["Публикации", "/company/news/"], ["Контакты", "/contacts/"], ["Партнеры", "/partners/"],
-  ["СМИ о нас", "/press/"], ["Вакансии", "/company/vakansii/"],
+  ["СМИ о нас", "/press/"],
 ];
 
 const heroSlides = [
@@ -90,6 +92,79 @@ function CityPin() {
   </svg>;
 }
 
+function CitySelector({ className }: { className: string }) {
+  const city = useDeliveryCity();
+  const dropdownRef = useRef<HTMLDetailsElement>(null);
+  const triggerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    function dismissOnOutsideClick(event: PointerEvent) {
+      const dropdown = dropdownRef.current;
+      if (dropdown?.open && event.target instanceof Node && !dropdown.contains(event.target)) dropdown.open = false;
+    }
+    document.addEventListener("pointerdown", dismissOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", dismissOnOutsideClick);
+  }, []);
+
+  function closeMenu() {
+    if (dropdownRef.current) dropdownRef.current.open = false;
+    triggerRef.current?.focus();
+  }
+
+  function handleKeys(event: ReactKeyboardEvent<HTMLDetailsElement>) {
+    const dropdown = event.currentTarget;
+    if (event.key === "Escape" && dropdown.open) {
+      event.preventDefault();
+      closeMenu();
+      return;
+    }
+
+    const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
+    if (!arrow && (!dropdown.open || (event.key !== "Home" && event.key !== "End"))) return;
+    event.preventDefault();
+    dropdown.open = true;
+    const options = Array.from(dropdown.querySelectorAll<HTMLButtonElement>(".delivery-city-option"));
+    const current = options.findIndex(option => option === document.activeElement);
+    const selected = options.find(option => option.getAttribute("aria-pressed") === "true");
+
+    switch (event.key) {
+      case "Home":
+        options[0]?.focus();
+        break;
+      case "End":
+        options.at(-1)?.focus();
+        break;
+      case "ArrowDown":
+        (current === -1 ? selected ?? options[0] : options[Math.min(current + 1, options.length - 1)])?.focus();
+        break;
+      case "ArrowUp":
+        (current === -1 ? selected ?? options.at(-1) : options[Math.max(current - 1, 0)])?.focus();
+        break;
+    }
+  }
+
+  return <div className={`${className} delivery-city`}>
+    <span className="delivery-city-base"><CityPin />{baseCity}</span>
+    <details className="delivery-city-dropdown" ref={dropdownRef} onKeyDown={handleKeys} onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+    }}>
+      <summary ref={triggerRef} aria-label={city ? `Города СКФО, выбран ${city}` : "Города СКФО"}>
+        <span className="delivery-city-value">{city || "Города СКФО"}</span>
+        <span className="delivery-city-chevron" aria-hidden="true" />
+      </summary>
+      <div className="delivery-city-menu">
+        {deliveryCities.map(({ region, cities }) => <div className="delivery-city-group" role="group" aria-label={region} key={region}>
+          <p aria-hidden="true">{region}</p>
+          {cities.map(name => <button className="delivery-city-option" type="button" key={name} aria-pressed={city === name} onClick={() => {
+            setDeliveryCity(name);
+            closeMenu();
+          }}>{name}</button>)}
+        </div>)}
+      </div>
+    </details>
+  </div>;
+}
+
 export function SiteHeader() {
   const [categories, setCategories] = useState(referenceCategories);
   const [cartCount, setCartCount] = useState(0);
@@ -98,7 +173,6 @@ export function SiteHeader() {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Product[]>([]);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const [city, setCity] = useState("Москва");
 
   useEffect(() => {
     if (["/search", "/search/"].includes(window.location.pathname)) {
@@ -170,7 +244,9 @@ export function SiteHeader() {
   return <>
     <header className="v-header">
       <div className="v-container top">
-        <a className="phone" href="tel:+74951518474">8 495 151 84 74</a>
+        <div className="v-desktop-phones">
+          {businessPhones.map(({ href, label }) => <a className="phone" key={href} href={href}>{label}</a>)}
+        </div>
         <div className="desktop-menu">{topLinks.map(([name, href]) => <Link href={href} key={href}>{name}</Link>)}</div>
         <button className="v-close-menu" onClick={toggleMenu} aria-label={menuOpen ? "Закрыть меню" : "Открыть меню"}>Меню</button>
       </div>
@@ -178,11 +254,11 @@ export function SiteHeader() {
         <button className="v-open-catalog-menu-btn-mobile" onClick={toggleMenu} aria-label="Открыть меню каталога">
           <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true"><path d="M12 16L32 16M12 22H26M12 28H32" stroke="#047857" strokeWidth="1.2" strokeLinecap="round" /></svg>
         </button>
-        <Link href="/" className="logo" aria-label="Завод Фаворит — на главную"><img src="/local/templates/FAVORITE_LK/assets/svg/logo_n.svg" alt="Завод Фаворит" width="200" height="50" /></Link>
-        <div className="v-city-selection-wrapper" aria-label="Город доставки">
-          <button className={city === "Москва" ? "item active" : "item"} onClick={() => setCity("Москва")}><CityPin />Москва</button>
-          <button className={city === "Санкт-Петербург" ? "item active" : "item"} onClick={() => setCity("Санкт-Петербург")}><CityPin />Санкт-Петербург</button>
-        </div>
+        <Link href="/" className="logo logo-wordmark" aria-label="Фаворит Кавказ — завод ритуальных товаров">
+          <span className="logo-wordmark-name">ФАВОРИТ КАВКАЗ</span>
+          <span className="logo-wordmark-caption">завод ритуальных товаров</span>
+        </Link>
+        <CitySelector className="v-city-selection-wrapper" />
         <button className="v-btn v-open-catalog-menu-btn-desktop" onClick={toggleMenu}>
           <svg className="icon" width="25" height="24" viewBox="0 0 25 24" fill="none" aria-hidden="true"><path d="M11 4.5H5V10.5H11V4.5Z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/><path d="M20 4.5H14V10.5H20V4.5Z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/><path d="M11 13.5H5V19.5H11V13.5Z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/><path d="M20 13.5H14V19.5H20V13.5Z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
           каталог
@@ -212,11 +288,10 @@ export function SiteHeader() {
       </div>
     </header>
     <div className="v-mobile-header-meta">
-        <div className="v-mobile-cities" aria-label="Город доставки">
-          <button className={city === "Москва" ? "active" : ""} onClick={() => setCity("Москва")}><CityPin />Москва</button>
-          <button className={city === "Санкт-Петербург" ? "active" : ""} onClick={() => setCity("Санкт-Петербург")}><CityPin />Санкт-Петербург</button>
+        <CitySelector className="v-mobile-cities" />
+        <div className="v-mobile-phones">
+          {businessPhones.map(({ href, label }) => <a key={href} href={href}><b>{label}</b></a>)}
         </div>
-        <div className="v-mobile-phones"><a href="tel:+74951518474"><span>МСК:</span> <b>8 495 1518474</b></a><a href="tel:+78122090791"><span>СПБ:</span> <b>8 812 2090791</b></a></div>
     </div>
     <div className={`v-header-catalog-menu-wrapper desktop ${menuOpen ? "menu-is-open" : ""}`}>
       <CatalogLinks categories={categories} close={closeMenu} />
@@ -267,10 +342,9 @@ export function SiteFooter() {
     <div className="source-footer-inner">
       <nav className="v-footer-menu" aria-label="Ссылки сайта">{topLinks.slice(0,5).map(([name, href]) => <Link href={href} key={href}>{name}</Link>)}</nav>
       <div className="v-footer-contacts">
-        <div className="phone-link"><a href="tel:+79252115986">8 925 2115986</a></div>
-        <div className="phone-link"><a href="tel:+79258561779">8 925 856 17 79</a></div>
+        {businessPhones.map(({ href, label }) => <div className="phone-link" key={href}><a href={href}>{label}</a></div>)}
         <div className="email-link"><a href="mailto:favorit.zakaz@bk.ru">favorit.zakaz@bk.ru</a></div>
-        <div className="footer-city">Москва · Санкт-Петербург</div>
+        <div className="footer-city">{baseCity} · СКФО</div>
         <div className="social">
           <a href="https://t.me/zavod_favorit" aria-label="Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 17-7-4 17-5-5-3 3v-6l9-7-12 6-4-1Z"/></svg></a>
           <a href="https://vk.com/zavod_favorit" aria-label="ВКонтакте"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4c.2 5 2 7 3.5 7V7H14v4c1.4-.2 3-2 3.7-4H22c-.6 3-2.3 5.2-4 6.2 1.8.8 3.4 2.8 4 5.8h-4.4c-.6-2.2-2-3.7-3.6-4v4H12C6.5 19 3.4 14.5 3 7Z"/></svg></a>
@@ -278,6 +352,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="v-footer-links"><span className="copy">© 2026, «Фаворит-ритуал»</span><Link href="/usloviya-soglasheniya/">Условия соглашения</Link><Link href="/politika-bezopasnosti/">Политика безопасности</Link></div>
+      <p className="footer-business-details">{business.name}<br />ИНН {business.inn} · ОГРНИП {business.ogrnip}</p>
     </div>
   </footer>;
 }

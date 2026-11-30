@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { StorefrontChrome } from "@/components/storefront-chrome";
 import "./globals.css";
+import "./dark-theme.css";
 
 export const metadata: Metadata = {
   title: "Ритуальные товары и организация похорон | Завод Фаворит",

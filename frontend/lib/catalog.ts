@@ -1,7 +1,7 @@
 import "server-only";
 import { referenceCategories, type Category, type Product, type ProductList } from "@/lib/catalog-shared";
 
-const internalOrigin = (process.env.API_INTERNAL_URL || "http://127.0.0.1:8081").replace(/\/$/, "");
+const internalOrigin = (process.env.API_INTERNAL_URL || "http://127.0.0.1:8080").replace(/\/$/, "");
 
 async function readApi<T>(path: string, fallback: T): Promise<T> {
   try {
@@ -26,6 +26,13 @@ export async function getProducts(params: Record<string, string | number | undef
 
 export async function getProduct(path: string): Promise<Product | null> {
   return readApi<Product | null>(`/catalog/product?path=${encodeURIComponent(path)}`, null);
+}
+
+export async function getDeliveryOptions() {
+  const { delivery } = await readApi<{
+    delivery: { id: string; name: string; price: number; freeFrom: number | null }[];
+  }>("/checkout/options", { delivery: [] });
+  return delivery;
 }
 
 export type PublishedPage = {

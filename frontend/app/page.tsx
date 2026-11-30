@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getProducts } from "@/lib/catalog";
+import { businessPhones } from "@/lib/business";
 import { referenceCategories } from "@/lib/catalog-shared";
 import { HomeHero, HomePackages } from "@/components/site-shell";
 import { ProductCard } from "@/components/storefront";
@@ -77,9 +78,9 @@ export default async function HomePage() {
       <h2 className="vi-h2">Честная помощь с организацией и документами</h2>
       <p className="home-help-intro">Помогаем, а не хитрим. Мы берём на себя организацию похорон, чтобы вы могли сосредоточиться на самом важном — прощании с близким.</p>
       <div className="home-help-cards">
-        <article className="home-help-card"><h3>Документы</h3><p>Для самостоятельного сбора документов</p><ol><li>эпикриз</li><li>история болезни усопшего</li><li>справка о смерти</li><li>свидетельство о смерти</li></ol><p>Если у вас возникли трудности со сбором документов, то вы можете обратиться в справочную службу завода «ФАВОРИТ» <a href="tel:+79258561779">8 925 856 17 79</a>, а также при необходимости, заказать услугу сбора документов.</p></article>
+        <article className="home-help-card"><h3>Документы</h3><p>Для самостоятельного сбора документов</p><ol><li>эпикриз</li><li>история болезни усопшего</li><li>справка о смерти</li><li>свидетельство о смерти</li></ol><p>Если у вас возникли трудности со сбором документов, то вы можете обратиться в справочную службу завода «ФАВОРИТ» <a href={businessPhones[1].href}>{businessPhones[1].label}</a>, а также при необходимости, заказать услугу сбора документов.</p></article>
         <article className="home-help-card"><h3>Транспортные услуги</h3><ol><li>Доставка принадлежностей в морг</li><li>Предоставление катафального транспорта для доставки гроба с телом в церковь, на кладбище или крематорий</li><li>Перевозка усопшего в другой город (груз 200)</li></ol></article>
-        <article className="home-help-card"><h3>Консультация</h3><ol><li>Бесплатная консультация специалиста по вопросам организации похорон и формирования полного комплекта необходимых ритуальных товаров и услуг.</li></ol><div className="home-help-phones"><a href="tel:+79252115986">8 925 2115986</a><a href="tel:+79258561779">8 925 856 17 79</a></div></article>
+        <article className="home-help-card"><h3>Консультация</h3><ol><li>Бесплатная консультация специалиста по вопросам организации похорон и формирования полного комплекта необходимых ритуальных товаров и услуг.</li></ol><div className="home-help-phones">{businessPhones.map(({ href, label }) => <a key={href} href={href}>{label}</a>)}</div></article>
       </div>
       <Link className="home-help-contact" href="/contacts/">Связаться с нами</Link>
     </section>
@@ -89,7 +90,7 @@ export default async function HomePage() {
     {productRail("kresty_na_mogilu")}
 
     <section className="home-assistance-banner v-container">
-      <article><h2>Справочная служба</h2><p>Бесплатная консультация специалиста по вопросам формирования полного комплекта необходимых ритуальных товаров и услуг с доставкой в Москве.</p><div><a href="tel:+79252115986">8 925 2115986</a><a href="tel:+79258561779">8 925 856 17 79</a></div></article>
+      <article><h2>Справочная служба</h2><p>Бесплатная консультация специалиста по подбору ритуальных товаров и услуг с доставкой по Ставрополю и СКФО.</p><div>{businessPhones.map(({ href, label }) => <a key={href} href={href}>{label}</a>)}</div></article>
       <article><h2>Федеральный Закон «О погребении и похоронном деле»</h2><p>Деятельность осуществляется на основании Федерального закона от 12.01.1996 г. №8-ФЗ «О погребении и похоронном деле»</p></article>
     </section>
 
@@ -118,7 +119,7 @@ export default async function HomePage() {
     <section className="home-product-banner v-container">
       <img src="/upload/resize_cache/statikfile/362/bfd/300_200_1/enyrxd6zuwb25ff86jy5101kf6jh4yye.webp" alt="" />
       <div><span className="home-product-tag">Серия Италия</span><h2>Премиальный гроб Версаче</h2><p>Калиброванный массив сосны — на дереве нет сучков и обзолов. Внутри — атласная постель с выворотом и подушка. Доступен к заказу прямо сейчас.</p></div>
-      <Link href="/catalog/groby_derevyannye/groby_lakirovannye/seriya_italiya_1/grob_versache_/">Подробнее</Link>
+      <a href="/catalog/groby_derevyannye/groby_lakirovannye/seriya_italiya_1/grob_versache_/">Подробнее</a>
     </section>
   </div>;
 }

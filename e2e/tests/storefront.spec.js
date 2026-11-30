@@ -20,7 +20,7 @@ async function checkout(page, delivery, payment) {
   await page.getByLabel('Имя', { exact: true }).fill('Тестовый покупатель');
   await page.getByLabel('Email', { exact: true }).fill(`e2e-${Date.now()}@example.test`);
   await page.getByLabel('Телефон', { exact: true }).fill('+79990001122');
-  await page.getByLabel('Город', { exact: true }).fill('Москва');
+  await page.getByLabel('Город', { exact: true }).fill('Ставрополь');
   await page.getByRole('radio', { name: new RegExp(`^${delivery}(?: |$)`, 'i') }).check();
   if (delivery === 'Курьер') await page.getByLabel('Адрес', { exact: true }).fill('Тестовая улица, 1');
   await page.getByLabel(payment, { exact: false }).check();

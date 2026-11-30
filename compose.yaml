@@ -96,8 +96,14 @@ services:
 
 volumes:
   postgres_data:
+    name: favorit-dark-preview_postgres_data
+    external: true
   redis_data:
+    name: favorit-dark-preview_redis_data
+    external: true
   uploads_data:
+    name: favorit-dark-preview_uploads_data
+    external: true
 
 networks:
   data:

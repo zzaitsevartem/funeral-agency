@@ -17,6 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { slug } = await params;
+  if (slug === "vakansii") notFound();
   if (isAdminEntrySlug(slug)) {
     if (await hasAdminSession()) redirect("/admin");
     const available = await isAdminBootstrapAvailable();
