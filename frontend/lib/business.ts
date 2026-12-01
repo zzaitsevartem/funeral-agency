@@ -7,6 +7,7 @@ export const business = {
   name: "ИП Бурьянов Артем Витальевич",
   inn: "263513339013",
   ogrnip: "326265100166266",
+  email: "kavkaz.favorit@mail.ru",
 };
 
 export const baseCity = "Ставрополь";

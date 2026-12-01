@@ -4,16 +4,10 @@ import { businessPhones } from "@/lib/business";
 import { referenceCategories } from "@/lib/catalog-shared";
 import { HomeHero, HomePackages } from "@/components/site-shell";
 import { ProductCard } from "@/components/storefront";
+import { SocialComingSoon } from "@/components/social-coming-soon";
+import { HomeStories } from "@/components/home-stories";
 
 export const dynamic = "force-dynamic";
-
-const stories = [
-  ["Как организовать похороны самостоятельно", "/upload/resize_cache/iblock/dba/200_200_1/pb3bg4hjog4qdfix0ncm0ojwziqjqea7.webp"],
-  ["Необходимый комплект товаров для похорон", "/upload/resize_cache/iblock/f92/200_200_1/ntjgweuf7ot4by6wrhihrgbnzwqn24pu.webp"],
-  ["Остерегайтесь мошенников", "/upload/resize_cache/iblock/687/200_200_1/h3q9xdzmnyw5t9wdlvd03g80byazef1w.webp"],
-  ["Пособия от государства", "/upload/resize_cache/iblock/5e5/200_200_1/pow23yn31v3ub502u4nxny0p7ewzuy3h.webp"],
-  ["Перевозка усопшего в другой город", "/upload/resize_cache/iblock/934/200_200_1/hn9e3ji1h2kaj7pdd4ftlzftr8xzcf9p.webp"],
-] as const;
 
 const mission = [
   ["Мы понимаем, как сложно делать выбор в момент утраты.", "/upload/iblock/ddb/ixutbo4b5xdh9f5c6nt55v5n4h61fewn.svg"],
@@ -50,11 +44,7 @@ export default async function HomePage() {
   return <div className="home-page">
     <HomeHero />
 
-    <div className="home-stories v-container" aria-label="Полезная информация">
-      {stories.map(([title, image]) => <Link className="home-story" href="/company/news/" key={title}>
-        <span className="home-story-image"><img src={image} alt="" /></span><span>{title}</span>
-      </Link>)}
-    </div>
+    <HomeStories />
 
     <section className="home-categories v-container">
       <h1 className="vi-h2">Ритуальные товары от производителя</h1>
@@ -107,14 +97,7 @@ export default async function HomePage() {
       <Link className="home-blog-all" href="/company/news/">Все публикации</Link>
     </section>
 
-    <section className="home-social v-container">
-      <div className="home-social-description"><h2>Следите за нами в соцсетях</h2><p>В наших соцсетях вы найдёте краш-тест гроба, полёт над территорией завода, видеообзоры изделий. Присоединяйтесь, чтобы убедиться: здесь люди работают для людей.</p></div>
-      <div className="home-social-links">
-        <a href="https://t.me/zavod_favorit" aria-label="Telegram"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#2aabee"/><path d="M22 48 72 29c3-1 5 0 4 4L67 72c-1 4-3 5-6 3L46 64l-8 8c-1 1-2 1-2 0l2-15 29-26-36 22-14-5c-4-1-4-3 1-5Z" fill="#fff"/></svg></a>
-        <a href="https://vk.com/zavod_favorit" aria-label="ВКонтакте"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#07f"/><path fill="#fff" d="M18 33h14c1 18 8 26 13 28V33h13v15c5-.5 11-8 13-15h13c-2 11-9 19-14 22 5 2 13 9 16 22H72c-3-9-8-14-14-15v15H53C32 77 20 62 18 33Z"/></svg></a>
-        <a href="https://dzen.ru/zavod_favorit" aria-label="Дзен"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#25282c"/><path fill="#fff" d="M50 12c-1 22-5 37-38 38 22 1 37 5 38 38 1-22 5-37 38-38-22-1-37-5-38-38Z"/></svg></a>
-      </div>
-    </section>
+    <div className="home-social v-container"><SocialComingSoon /></div>
 
     <section className="home-product-banner v-container">
       <img src="/upload/resize_cache/statikfile/362/bfd/300_200_1/enyrxd6zuwb25ff86jy5101kf6jh4yye.webp" alt="" />

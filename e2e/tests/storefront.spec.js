@@ -46,16 +46,12 @@ async function checkout(page, delivery, payment) {
 test('категория, карточка, изменение количества и удаление товара', async ({ page }) => {
   await addDemo(page);
   const row = page.locator('.cart-row').filter({ hasText: productName });
-  const initial = await row.locator('.cart-actions strong').innerText();
+  await expect(row.locator('.quantity-control span')).toHaveText('1');
+  await expect(page.locator('.cart-page')).not.toContainText('₽');
   await page.getByRole('button', { name: `Увеличить количество ${productName}` }).click();
   await expect(row.locator('.quantity-control span')).toHaveText('2');
-  await expect(row.locator('.cart-actions strong')).not.toHaveText(initial);
-  const amount = text => Number(text.replace(/[^0-9,]/g, '').replace(',', '.'));
-  expect(amount(await row.locator('.cart-actions strong').innerText())).toBe(amount(initial) * 2);
-  expect(amount(await page.locator('.cart-summary strong').innerText())).toBe(amount(initial) * 2);
   await page.getByRole('button', { name: `Уменьшить количество ${productName}` }).click();
   await expect(row.locator('.quantity-control span')).toHaveText('1');
-  await expect(row.locator('.cart-actions strong')).toHaveText(initial);
   await page.getByRole('button', { name: /Удалить/i }).first().click();
   await expect(page.getByText(productName)).toHaveCount(0);
 });
@@ -95,22 +91,41 @@ test('мобильные меню и полноэкранный фильтр', a
   await expect(panel).toBeHidden();
 });
 
-test('мобильный фильтр меняет выдачу и сброс восстанавливает товар', async ({ page }) => {
+test('старые условия по цене не влияют на каталог и отсутствуют в мобильных фильтрах', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(categoryPath);
+  await page.goto(`${categoryPath}?maxPrice=100&sort=price_asc`);
   const results = page.getByRole('region', { name: 'Товары' });
   await expect(results.getByRole('link', { name: productName }).last()).toBeVisible();
+  await expect(results).not.toContainText('₽');
+  await expect(results.getByRole('link', { name: 'По цене' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Фильтры' }).click();
   const panel = page.getByRole('dialog', { name: 'Фильтры каталога' });
-  await panel.getByLabel('Цена до').fill('1');
-  await panel.getByRole('button', { name: /Показать/ }).click();
-  await expect.poll(() => new URL(page.url()).searchParams.get('maxPrice')).toBe('100');
-  await expect(results.getByRole('link', { name: productName })).toHaveCount(0);
-  await expect(results.locator('.empty-state')).toBeVisible();
-  await expect(results.locator('.empty-state')).toContainText('Товары пока не добавлены');
-  await expect(results.getByTestId('product-card')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Фильтры' }).click();
+  await expect(panel).not.toContainText('Цена');
   await panel.getByRole('button', { name: 'Сбросить' }).click();
   await expect(page).not.toHaveURL(/maxPrice=/);
   await expect(results.getByRole('link', { name: productName }).last()).toBeVisible();
+});
+
+test('доставка показывает действующие тарифы, а почта в контактах кликабельна', async ({ page }) => {
+  await page.route('https://api-maps.yandex.ru/**', route => route.fulfill({ status: 204 }));
+  await page.goto('/company/usloviya-dostavki/');
+  const tariffs = page.getByRole('table', { name: 'Стоимость доставки и самовывоза' });
+  await expect(tariffs.getByRole('row', { name: /КМВ/ })).toContainText('20 000 ₽');
+  await expect(tariffs.getByRole('row', { name: /Все республики СКФО/ })).toContainText('от 40 000 ₽');
+  await expect(tariffs.getByRole('row', { name: /150 000 ₽/ })).toContainText('Бесплатно');
+  await expect(tariffs.getByRole('row', { name: /Самовывоз/ })).toContainText('Бесплатно');
+  await expect(tariffs).not.toContainText(/4\s*500\s*₽/);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const header = tariffs.getByRole('row').first();
+    const firstTariff = tariffs.getByRole('row', { name: /КМВ/ });
+    const background = await firstTariff.evaluate(row => getComputedStyle(row).backgroundColor);
+    await expect(header).not.toHaveCSS('background-color', background);
+    await expect(header.getByRole('columnheader', { name: 'Услуга' })).toHaveCSS('font-weight', '600');
+  }
+
+  await page.goto('/contacts/');
+  const email = 'kavkaz.favorit@mail.ru';
+  await expect(page.getByRole('main').getByRole('link', { name: email })).toHaveAttribute('href', `mailto:${email}`);
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: email })).toHaveAttribute('href', `mailto:${email}`);
 });

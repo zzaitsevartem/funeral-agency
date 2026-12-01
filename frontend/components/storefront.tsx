@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { formatPrice, type CatalogFacets, type Category, type Product } from "@/lib/catalog-shared";
+import { type CatalogFacets, type Category, type Product } from "@/lib/catalog-shared";
 
 export function Breadcrumbs({ items }: { items: { name: string; href?: string }[] }) {
   return <nav className="breadcrumbs" aria-label="Хлебные крошки"><Link href="/">Главная</Link><span>›</span>{items.map((item, index) => <span key={`${item.name}-${index}`}>
@@ -23,7 +23,6 @@ export function ProductCard({ product }: { product: Product }) {
     <Link href={product.path} className="product-card-image" aria-label={product.name}>{product.images[0] && <img className="img" src={product.images[0]} alt={product.name} loading="lazy" />}</Link>
     <div className="name-wrapper"><Link href={product.path} className="name">{product.name}</Link></div>
     <div className="article"><span>Артикул:</span><span>{product.sku || "—"}</span></div>
-    <div className="price-grid"><span className="price">{formatPrice(product.price)}</span></div>
     <div className="product-card-actions"><Link className="v-btn outline" href={product.path}>Подробнее</Link></div>
   </article>;
 }
@@ -35,7 +34,7 @@ export function ProductGrid({ products, emptyMessage }: { products: Product[]; e
 
 export function HomeHero() {
   const slides = [
-    { title: "Ритуальные товары без наценок", text: "Производство и поставка ритуальных товаров. Поможем подобрать необходимое и ответим на вопросы.", img: "/upload/resize_cache/iblock/f1f/760_500_1/t22s2ub31t379guv8ivvwx7r1q4ohzgb.png", href: "/catalog/", cta: "Каталог товаров" },
+    { title: "Ритуальные товары от производителя", text: "Производство и поставка ритуальных товаров. Поможем подобрать необходимое и ответим на вопросы.", img: "/upload/resize_cache/iblock/f1f/760_500_1/t22s2ub31t379guv8ivvwx7r1q4ohzgb.png", href: "/catalog/", cta: "Каталог товаров" },
     { title: "Что делать, если умер близкий?", text: "Расскажем, с чего начать и как организовать необходимые услуги.", img: "/upload/resize_cache/iblock/551/760_500_1/vzr25kfwy4k5ze8jyclwhm3q8tnp088o.png", href: "/company/usloviya-dostavki/", cta: "Подробнее" },
   ];
   const [active, setActive] = useState(0);
@@ -58,12 +57,9 @@ export function ProductListing({ categories, current, products, total, facets, i
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const rubles = (value: string | null) => value ? String(Number(value) / 100) : "";
   const selectedAttributes = () => Object.fromEntries([...searchParams.entries()].filter(([key]) => key.startsWith("attributes[")).map(([key,value]) => [key.slice(11,-1),value]));
-  const [minPrice, setMinPrice] = useState(rubles(searchParams.get("minPrice")));
-  const [maxPrice, setMaxPrice] = useState(rubles(searchParams.get("maxPrice")));
   const [attributeFilters, setAttributeFilters] = useState<Record<string,string>>(selectedAttributes);
-  const sort = searchParams.get("sort") || "popular";
+  const sort = searchParams.get("sort") === "name" ? "name" : "popular";
   const filterNames = useMemo(() => {
     if (facets?.attributes.length) return facets.attributes.map(facet => [facet.key, new Set(facet.values.map(item => item.value))] as const);
     const values = new Map<string, Set<string>>();
@@ -86,8 +82,6 @@ export function ProductListing({ categories, current, products, total, facets, i
   }, [filtersOpen]);
 
   useEffect(() => {
-    setMinPrice(rubles(searchParams.get("minPrice")));
-    setMaxPrice(rubles(searchParams.get("maxPrice")));
     setAttributeFilters(selectedAttributes());
   }, [searchParams]);
 
@@ -107,34 +101,16 @@ export function ProductListing({ categories, current, products, total, facets, i
   function submitFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const next: Record<string,string> = {};
-    if (minPrice) next.minPrice = String(Math.round(Number(minPrice) * 100));
-    if (maxPrice) next.maxPrice = String(Math.round(Number(maxPrice) * 100));
     Object.entries(attributeFilters).forEach(([name,value]) => { if (value) next[`attributes[${name}]`] = value; });
     navigateFilters(next); setFiltersOpen(false);
   }
   const heading = search ? "Результаты поиска" : current?.name || "Каталог товаров";
   const childCategories = search ? categories : current ? categories.filter(category => category.parentId === current.id) : categories.filter(category => !category.parentId);
-  const priceMin = facets?.minPrice == null ? 0 : facets.minPrice / 100;
-  const priceMax = facets?.maxPrice == null ? 100000 : facets.maxPrice / 100;
   const clearFilters = () => {
-    setMinPrice(""); setMaxPrice(""); setAttributeFilters({});
+    setAttributeFilters({});
     navigateFilters({});
   };
   const desktopFilters = <form className="catalog-facets" onSubmit={submitFilters} aria-label="Фильтры каталога">
-    <details className="catalog-facet catalog-price-facet">
-      <summary>Цена</summary>
-      <div className="catalog-facet-popover">
-        <div className="catalog-price-sliders">
-          <label>От<input className="field-control" type="number" min={priceMin} max={maxPrice || priceMax} step="0.01" placeholder={String(priceMin)} aria-label="Цена от" value={minPrice} onChange={event => setMinPrice(event.target.value)} /></label>
-        <label>До<input className="field-control" type="number" min={0} max={priceMax} step="0.01" placeholder={String(priceMax)} aria-label="Цена до" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} /></label>
-        </div>
-        <div className="catalog-price-range">
-          <input aria-label="Минимальная цена" type="range" min={priceMin} max={priceMax} step="0.01" value={minPrice || priceMin} onChange={event => setMinPrice(event.target.value)} />
-          <input aria-label="Максимальная цена" type="range" min={priceMin} max={priceMax} step="0.01" value={maxPrice || priceMax} onChange={event => setMaxPrice(event.target.value)} />
-        </div>
-        <div className="catalog-facet-actions"><button className="v-btn green" type="submit">Применить</button><button className="v-btn outline" type="button" onClick={clearFilters}>Сбросить</button></div>
-      </div>
-    </details>
     {filterNames.map(([name,values],index) => <details className="catalog-facet" key={`${name}-${index}`}>
       <summary>{name}</summary><div className="catalog-facet-popover">{(facets?.attributes.find(facet => facet.key === name)?.values ?? [...values].map(value => ({value,count:0}))).map(({value,count}) => <label key={value}><input type="checkbox" checked={attributeFilters[name] === value} onChange={event => setAttributeFilters(old => ({...old,[name]:event.target.checked ? value : ""}))} /> {value}{count > 0 && <span className="facet-count">{count}</span>}</label>)}<div className="catalog-facet-actions"><button className="v-btn green" type="submit">Применить</button><button className="v-btn outline" type="button" onClick={clearFilters}>Сбросить</button></div></div>
     </details>)}
@@ -158,7 +134,6 @@ export function ProductListing({ categories, current, products, total, facets, i
           <nav className="catalog-sort" aria-label="Сортировка">
             <Link aria-current={sort === "popular" ? "true" : undefined} href={sortHref("popular")}>Популярные</Link>
             <Link aria-current={sort === "name" ? "true" : undefined} href={sortHref("name")}>По названию</Link>
-            <Link aria-current={sort.startsWith("price") ? "true" : undefined} href={sortHref(sort === "price_asc" ? "price_desc" : "price_asc")}>По цене</Link>
           </nav>
         </div>
         <ProductGrid products={products} emptyMessage={search && searchQuery ? `По запросу «${searchQuery}» товары не найдены.` : undefined} />
@@ -168,10 +143,6 @@ export function ProductListing({ categories, current, products, total, facets, i
     {filtersOpen && <div className="mobile-filter-panel" role="dialog" aria-modal="true" aria-label="Фильтры каталога" data-testid="mobile-filter-panel">
       <div className="panel-header"><h2>Фильтры</h2><button className="panel-close" aria-label="Закрыть фильтры" onClick={() => setFiltersOpen(false)}>×</button></div>
       <form className="mobile-filter-form" onSubmit={submitFilters}>
-        <div className="mobile-facet-group"><h3>Цена</h3><div className="mobile-facet-content">
-          <div className="catalog-price-sliders"><label>От<input className="field-control" type="number" min={priceMin} max={maxPrice || priceMax} step="0.01" placeholder={String(priceMin)} aria-label="Цена от" value={minPrice} onChange={event => setMinPrice(event.target.value)} /></label><label>До<input className="field-control" type="number" min={0} max={priceMax} step="0.01" placeholder={String(priceMax)} aria-label="Цена до" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} /></label></div>
-          <div className="catalog-price-range"><input aria-label="Минимальная цена" type="range" min={priceMin} max={priceMax} step="0.01" value={minPrice || priceMin} onChange={event => setMinPrice(event.target.value)} /><input aria-label="Максимальная цена" type="range" min={priceMin} max={priceMax} step="0.01" value={maxPrice || priceMax} onChange={event => setMaxPrice(event.target.value)} /></div>
-        </div></div>
         {filterNames.map(([name,values],index) => {
           const entries = facets?.attributes.find(facet => facet.key === name)?.values ?? [...values].map(value => ({value,count:0}));
           return <fieldset className="mobile-facet-group" key={`${name}-${index}`}><legend>{name}</legend><div className="mobile-facet-content">{entries.map(({value,count}) => <label key={value}><input type="checkbox" checked={attributeFilters[name] === value} onChange={event => setAttributeFilters(old => ({...old,[name]:event.target.checked ? value : ""}))} /> {value}{count > 0 && <span className="facet-count">{count}</span>}</label>)}</div></fieldset>;

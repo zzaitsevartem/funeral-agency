@@ -45,6 +45,6 @@ export default async function CatalogRoute({ params, searchParams }: Props) {
   const value = (name: string) => { const param = query[name]; return Array.isArray(param) ? param[0] : param; };
   const page = Number(value("page") || "1");
   const attributes=Object.fromEntries(Object.entries(query).filter(([key])=>key.startsWith("attributes[" )).map(([key,param])=>[key,Array.isArray(param)?param[0]:param]));
-  const listing = await getProducts({ category: current.path, sort: value("sort"), page: Number.isFinite(page) ? page : 1, limit: 24, minPrice: value("minPrice"), maxPrice: value("maxPrice"), facets: 1, ...attributes });
+  const listing = await getProducts({ category: current.path, sort: value("sort") === "name" ? "name" : undefined, page: Number.isFinite(page) ? page : 1, limit: 24, facets: 1, ...attributes });
   return <ProductListing categories={categories} current={current} products={listing.items} total={listing.total} facets={listing.facets} initialPage={listing.page} />;
 }

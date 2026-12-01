@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Category, Product } from "@/lib/catalog-shared";
-import { formatPrice } from "@/lib/catalog-shared";
 import { Breadcrumbs, ProductGrid } from "@/components/storefront";
 import orderStyles from "@/components/product-order.module.css";
 
@@ -29,7 +28,6 @@ export function ProductDetail({ product, categories, relatedProducts = [] }: { p
   const selectedVariant = product.variants.find(variant => variant.id === variantId);
   const variantAxes = useMemo(() => [...new Set(product.variants.flatMap(variant => Object.keys(variant.attributes || {})))], [product.variants]);
   const currentAttributes = { ...product.attributes, ...(selectedVariant?.attributes || {}) };
-  const price = selectedVariant?.price ?? product.price;
   const sku = product.sku;
 
   function selectVariantValue(key: string, value: string) {
@@ -77,8 +75,8 @@ export function ProductDetail({ product, categories, relatedProducts = [] }: { p
             return <div className="variant-axis" key={key}><strong>{key}</strong><div className="variant-list">{values.map(value => <button className={`variant-button ${selectedVariant?.attributes[key] === value ? "selected" : ""}`} key={value} type="button" onClick={() => selectVariantValue(key,value)} aria-pressed={selectedVariant?.attributes[key] === value}>{value}</button>)}</div></div>;
           }) : <div className="variant-list">{product.variants.map(variant => <button className={`variant-button ${variantId === variant.id ? "selected" : ""}`} key={variant.id} type="button" onClick={() => setVariantId(variant.id)} aria-pressed={variantId === variant.id}>{variant.name}</button>)}</div>}</section>}
           <section className="product-delivery-card"><h2>Фаворит Доставка</h2><p>Товар можно забрать самовывозом или заказать доставку</p><Link href="/company/usloviya-dostavki/">Подробнее о доставке</Link></section>
-          <section className="product-buy-card"><div className="product-buy-heading"><strong>{formatPrice(price)}</strong><Link href="/contacts/">Нашли дешевле?</Link></div>
-            <div className="product-actions"><button className="v-btn outline" onClick={() => setQuickOpen(true)}>Купить в 1 клик</button><button className="v-btn green" disabled={busy} onClick={addToCart}>{busy ? "Добавляем…" : "В корзину"}</button></div>
+          <section className="product-buy-card" aria-label="Заказ товара">
+            <div className="product-actions"><button className="v-btn outline" onClick={() => setQuickOpen(true)}>Оставить заявку</button><button className="v-btn green" disabled={busy} onClick={addToCart}>{busy ? "Добавляем…" : "В корзину"}</button></div>
             <label className="product-assistance"><input type="checkbox" /> Нужна помощь с погребением</label>
             {message && <p className="message" role="status">{message} <Link href="/personal/cart/">Перейти в корзину</Link></p>}
           </section>
@@ -113,5 +111,5 @@ function QuickOrderModal({ product, variantId, onClose, onDone }: { product: Pro
     } catch (err) { setError(err instanceof Error ? err.message : "Не удалось отправить заявку"); }
     finally { setBusy(false); }
   }
-  return <div className="quick-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}><section className="quick-modal" role="dialog" aria-modal="true" aria-labelledby="quick-title"><div className="panel-header"><h2 id="quick-title">Купить в 1 клик</h2><button className="panel-close" aria-label="Закрыть" onClick={onClose}>×</button></div><p>{product.name}</p><form onSubmit={submit}><label className="form-field">Телефон<input required type="tel" autoComplete="tel" inputMode="tel" value={phone} onChange={event => setPhone(event.target.value)} onBlur={event => { const normalized = normalizePhone(event.target.value); if (normalized) setPhone(normalized); }} /></label><label><input type="checkbox" checked={assistance} onChange={event => setAssistance(event.target.checked)} /> Нужна помощь с организацией погребения</label><label><input required type="checkbox" /> Согласен на обработку персональных данных</label><button className="v-btn green" disabled={busy}>{busy ? "Отправляем…" : "Отправить заявку"}</button>{error && <p className="error-message" role="alert">{error}</p>}</form></section></div>;
+  return <div className="quick-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}><section className="quick-modal" role="dialog" aria-modal="true" aria-labelledby="quick-title"><div className="panel-header"><h2 id="quick-title">Оставить заявку</h2><button className="panel-close" aria-label="Закрыть" onClick={onClose}>×</button></div><p>{product.name}</p><form onSubmit={submit}><label className="form-field">Телефон<input required type="tel" autoComplete="tel" inputMode="tel" value={phone} onChange={event => setPhone(event.target.value)} onBlur={event => { const normalized = normalizePhone(event.target.value); if (normalized) setPhone(normalized); }} /></label><label><input type="checkbox" checked={assistance} onChange={event => setAssistance(event.target.checked)} /> Нужна помощь с организацией погребения</label><label><input required type="checkbox" /> Согласен на обработку персональных данных</label><button className="v-btn green" disabled={busy}>{busy ? "Отправляем…" : "Отправить заявку"}</button>{error && <p className="error-message" role="alert">{error}</p>}</form></section></div>;
 }

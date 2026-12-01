@@ -33,7 +33,7 @@
   .category-card, .v-product-card-item, .empty-state, .catalog-sort, .catalog-facet-popover, .catalog-search-suggestions,
   .product-delivery-card, .product-buy-card, .variant-panel, .product-gallery, .quick-modal, .order-summary, .cart-row,
   .radio-card, .payment-result, .page-wrap:has(#order-confirmation-title) > section,
-  .contact-info, .contact-call, .contact-law, .contact-portrait, .pickup-map, .tariff-row:nth-child(even), .tariff-heading,
+  .contact-info, .contact-call, .contact-law, .contact-portrait, .pickup-map, .tariff-row:nth-child(even),
   .choice-grid a, .article-grid a, .publication-more, .publication-image,
   .v-header-catalog-menu-wrapper, .v-header-mobile-menu, .mobile-bottom-nav, .mobile-filter-panel, .mobile-filter-actions, .full-screen-panel,
   .filter-actions, .cookie-consent
@@ -47,6 +47,11 @@
   background-image: none;
 }
 
+.storefront-body.storefront-body .tariff-heading {
+  background-color: var(--dark-raised) !important;
+  color: var(--dark-text);
+}
+
 .storefront-body.storefront-body .home-help-card ol li {
   background-color: var(--dark-raised) !important;
   border-color: var(--dark-border) !important;
@@ -54,7 +59,7 @@
 }
 
 .storefront-body.storefront-body .home-mission-item img {
-  filter: brightness(0) invert(1);
+  filter: invert(1) hue-rotate(180deg);
 }
 
 .storefront-body.storefront-body .home-package-intro {

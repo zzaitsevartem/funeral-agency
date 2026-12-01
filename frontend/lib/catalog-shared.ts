@@ -33,8 +33,6 @@ export type Product = {
 };
 
 export type CatalogFacets = {
-  minPrice: number | null;
-  maxPrice: number | null;
   attributes: { key: string; values: { value: string; count: number }[] }[];
 };
 export type ProductList = { items: Product[]; total: number; page: number; limit: number; facets?: CatalogFacets };
@@ -51,10 +49,6 @@ export const referenceCategories: Category[] = [
   { id: "cat-transport", slug: "transport_katafalnyy_", parentId: null, path: "/catalog/transport_katafalnyy_/", name: "Транспорт катафальный", image: null, sortOrder: 90 },
   { id: "cat-movers", slug: "uslugi_gruzchikov", parentId: null, path: "/catalog/uslugi_gruzchikov/", name: "Услуги грузчиков", image: null, sortOrder: 100 },
 ];
-
-export function formatPrice(kopecks: number): string {
-  return new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(kopecks / 100);
-}
 
 export function categoryByPath(categories: Category[], path: string): Category | undefined {
   return categories.find(category => category.path.replace(/\/+$/, "") === path.replace(/\/+$/, ""));

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { baseCity, business, businessPhones, deliveryCities } from "@/lib/business";
-import { formatPrice, referenceCategories, type Category, type Product } from "@/lib/catalog-shared";
+import { referenceCategories, type Category, type Product } from "@/lib/catalog-shared";
 import { setDeliveryCity, useDeliveryCity } from "@/lib/delivery-city";
 
 const topLinks = [
@@ -22,7 +22,7 @@ const heroSlides = [
     href: "/catalog/", cta: "Посмотреть каталог",
   },
   {
-    title: "Ритуальные товары без наценок",
+    title: "Ритуальные товары от производителя",
     text: "Заказывайте все необходимое для организации похорон на заводе «Фаворит» без посредников с доставкой от одной единицы.",
     image: "/upload/resize_cache/iblock/f1f/760_500_1/t22s2ub31t379guv8ivvwx7r1q4ohzgb.png",
     href: "/catalog/", cta: "Перейти к каталогу",
@@ -274,7 +274,6 @@ export function SiteHeader() {
               {suggestions.map(product => <Link key={product.id} role="option" aria-selected="false" href={product.path} className="catalog-search-suggestion" onClick={() => setSuggestionsOpen(false)}>
                 {product.images?.[0] && <img src={product.images[0]} alt="" />}
                 <span className="catalog-search-suggestion-name">{product.name}</span>
-                <span className="catalog-search-suggestion-price">{formatPrice(product.price)}</span>
               </Link>)}
               <button type="submit" className="catalog-search-all">Все результаты по запросу «{query.trim()}»</button>
             </div>}
@@ -305,16 +304,16 @@ export function SiteHeader() {
 
 const servicePackages = {
   cremation: [
-    { name: "Комплект 1", description: "Самое необходимое количество товаров для похорон", oldPrice: "16 300 ₽", price: "15 500 ₽", items: ["Гроб «Гладь» шелк", "Подушка шелк", "Покрывало тюль", "Перевозка", "Доставка предметов ритуала"] },
-    { name: "Комплект 2", description: "Оптимальный набор товаров, требуемых для погребения", oldPrice: "24 450 ₽", price: "23 300 ₽", items: ["Гроб «Комбинированный» (ФКЭ-4)", "Гирлянда вокруг головы", "Комплект атласный: подушка и покрывало", "Перевозка", "Доставка"] },
-    { name: "Комплект 3", description: "Полный набор ритуальных товаров для проведения церемоний", oldPrice: "32 900 ₽", price: "31 300 ₽", items: ["Гроб деревянный «Стандарт» (ФС-4)", "Фларетка из цветов на гроб «Стандарт»", "Комплект стеганый: пастель, покрывало, подушка", "Перевозка", "Доставка"] },
-    { name: "Комплект 4", description: "Расширенный набор товаров, подчеркивающий высокий статус", oldPrice: "67 300 ₽", price: "63 950 ₽", items: ["Гроб двухкрышечный «Даллас» (ФДЛ-2)", "Комплект парчовый", "Подушка шелковая", "Фларетка «Элит»", "Перевозка", "Доставка"] },
+    { name: "Комплект 1", description: "Самое необходимое количество товаров для похорон", items: ["Гроб «Гладь» шелк", "Подушка шелк", "Покрывало тюль", "Перевозка", "Доставка предметов ритуала"] },
+    { name: "Комплект 2", description: "Оптимальный набор товаров, требуемых для погребения", items: ["Гроб «Комбинированный» (ФКЭ-4)", "Гирлянда вокруг головы", "Комплект атласный: подушка и покрывало", "Перевозка", "Доставка"] },
+    { name: "Комплект 3", description: "Полный набор ритуальных товаров для проведения церемоний", items: ["Гроб деревянный «Стандарт» (ФС-4)", "Фларетка из цветов на гроб «Стандарт»", "Комплект стеганый: пастель, покрывало, подушка", "Перевозка", "Доставка"] },
+    { name: "Комплект 4", description: "Расширенный набор товаров, подчеркивающий высокий статус", items: ["Гроб двухкрышечный «Даллас» (ФДЛ-2)", "Комплект парчовый", "Подушка шелковая", "Фларетка «Элит»", "Перевозка", "Доставка"] },
   ],
   burial: [
-    { name: "Комплект 1", description: "Самое необходимое количество товаров для похорон", oldPrice: "21 490 ₽", price: "20 500 ₽", items: ["Гроб «Продольное гофре»", "Покрывало тюль", "Подушка шелк", "Крест металл №1", "Табличка на крест", "Венок 90 см", "Лента", "Перевозка"] },
-    { name: "Комплект 2", description: "Оптимальный набор товаров, требуемых для погребения", oldPrice: "35 520 ₽", price: "33 750 ₽", items: ["Гроб «Комбинированный» (ФК-4)", "Комплект: подушка атлас, покрывало (пр-016)", "Крест металл №5", "Табличка на крест", "Венок 110 см", "Лента"] },
-    { name: "Комплект 3", description: "Полный набор ритуальных товаров для проведения церемоний", oldPrice: "43 120 ₽", price: "41 000 ₽", items: ["Гроб «Классика»", "Комплект стеганый: пастель, покрывало, подушка", "Крест сосна «Стандарт»", "Табличка на крест", "Венок 120 см", "Лента"] },
-    { name: "Комплект 4", description: "Расширенный набор товаров, подчеркивающий высокий статус", oldPrice: "98 920 ₽", price: "94 000 ₽", items: ["Гроб двухкрышечный «Вегас»", "Комплект парчовый", "Подушка шелковая", "Крест сосна «Фигурный»", "Табличка на крест", "Венок «Элит» 120 см", "Лента", "Корзина плетеная"] },
+    { name: "Комплект 1", description: "Самое необходимое количество товаров для похорон", items: ["Гроб «Продольное гофре»", "Покрывало тюль", "Подушка шелк", "Крест металл №1", "Табличка на крест", "Венок 90 см", "Лента", "Перевозка"] },
+    { name: "Комплект 2", description: "Оптимальный набор товаров, требуемых для погребения", items: ["Гроб «Комбинированный» (ФК-4)", "Комплект: подушка атлас, покрывало (пр-016)", "Крест металл №5", "Табличка на крест", "Венок 110 см", "Лента"] },
+    { name: "Комплект 3", description: "Полный набор ритуальных товаров для проведения церемоний", items: ["Гроб «Классика»", "Комплект стеганый: пастель, покрывало, подушка", "Крест сосна «Стандарт»", "Табличка на крест", "Венок 120 см", "Лента"] },
+    { name: "Комплект 4", description: "Расширенный набор товаров, подчеркивающий высокий статус", items: ["Гроб двухкрышечный «Вегас»", "Комплект парчовый", "Подушка шелковая", "Крест сосна «Фигурный»", "Табличка на крест", "Венок «Элит» 120 см", "Лента", "Корзина плетеная"] },
   ],
 } as const;
 
@@ -329,7 +328,7 @@ export function HomePackages() {
     </div>
     <p className="home-package-note">* Согласно ст. 10 закона № 8-ФЗ «О погребении и похоронном деле», компенсация положена родственнику, законному представителю или любому другому человеку, который оплатил похороны умершего.</p>
     <div className="home-package-grid">{servicePackages[active].map((item, index) => <article className={`home-package-card ${index === 1 ? "optimal" : ""}`} key={item.name}>
-      <h3>{item.name}</h3><p>{item.description}</p><div className="home-package-price"><del>{item.oldPrice}</del><strong>{item.price}</strong></div>
+      <h3>{item.name}</h3><p>{item.description}</p>
       <Link className="home-package-cta" href="/contacts/">Узнать больше</Link>
       <ul>{item.items.slice(0, 4).map(value => <li key={value}>{value}</li>)}</ul>
       {item.items.length > 4 && <details><summary>Показать больше</summary><ul>{item.items.slice(4).map(value => <li key={value}>{value}</li>)}</ul></details>}
@@ -343,13 +342,10 @@ export function SiteFooter() {
       <nav className="v-footer-menu" aria-label="Ссылки сайта">{topLinks.slice(0,5).map(([name, href]) => <Link href={href} key={href}>{name}</Link>)}</nav>
       <div className="v-footer-contacts">
         {businessPhones.map(({ href, label }) => <div className="phone-link" key={href}><a href={href}>{label}</a></div>)}
-        <div className="email-link"><a href="mailto:favorit.zakaz@bk.ru">favorit.zakaz@bk.ru</a></div>
+        <div className="email-link"><a href={`mailto:${business.email}`}>{business.email}</a></div>
         <div className="footer-city">{baseCity} · СКФО</div>
-        <div className="social">
-          <a href="https://t.me/zavod_favorit" aria-label="Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 17-7-4 17-5-5-3 3v-6l9-7-12 6-4-1Z"/></svg></a>
-          <a href="https://vk.com/zavod_favorit" aria-label="ВКонтакте"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4c.2 5 2 7 3.5 7V7H14v4c1.4-.2 3-2 3.7-4H22c-.6 3-2.3 5.2-4 6.2 1.8.8 3.4 2.8 4 5.8h-4.4c-.6-2.2-2-3.7-3.6-4v4H12C6.5 19 3.4 14.5 3 7Z"/></svg></a>
-          <a href="https://dzen.ru/zavod_favorit" aria-label="Дзен"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-.2 5.4-1.2 8.8-9 9 .2 1 .2 1.3 0 2 5.4.2 8.8 1.2 9 9 1-.2 1.3-.2 2 0 .2-5.4 1.2-8.8 9-9-.2-1-.2-1.3 0-2-5.4-.2-8.8-1.2-9-9-1 .2-1.3.2-2 0Z"/></svg></a>
-        </div>
+        <div className="footer-social-note">Социальные сети будут позже</div>
+
       </div>
       <div className="v-footer-links"><span className="copy">© 2026, «Фаворит-ритуал»</span><Link href="/usloviya-soglasheniya/">Условия соглашения</Link><Link href="/politika-bezopasnosti/">Политика безопасности</Link></div>
       <p className="footer-business-details">{business.name}<br />ИНН {business.inn} · ОГРНИП {business.ogrnip}</p>

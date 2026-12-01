@@ -7,7 +7,7 @@ export default async function SearchPage({searchParams}:{searchParams:Promise<Re
   const get=(key:string)=>{const v=query[key];return Array.isArray(v)?v[0]:v;};
   const q=get("q")?.trim()||"";
   const attributes=Object.fromEntries(Object.entries(query).filter(([key])=>key.startsWith("attributes[" )).map(([key,param])=>[key,Array.isArray(param)?param[0]:param]));
-  const result=await getProducts({q,sort:get("sort"),page:Number(get("page")||"1"),limit:24,minPrice:get("minPrice"),maxPrice:get("maxPrice"),facets:1,...attributes});
+  const result=await getProducts({q,sort:get("sort") === "name" ? "name" : undefined,page:Number(get("page")||"1"),limit:24,facets:1,...attributes});
   const normalize=(value:string)=>value.normalize("NFKC").toLocaleLowerCase("ru-RU").replaceAll("ё","е").replace(/[^\p{L}\p{N}]+/gu," ").trim();
   const terms=normalize(q).split(/\s+/).filter(Boolean);
   const byId=new Map(categories.map(category=>[category.id,category]));

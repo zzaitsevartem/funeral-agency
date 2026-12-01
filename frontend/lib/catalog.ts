@@ -28,13 +28,6 @@ export async function getProduct(path: string): Promise<Product | null> {
   return readApi<Product | null>(`/catalog/product?path=${encodeURIComponent(path)}`, null);
 }
 
-export async function getDeliveryOptions() {
-  const { delivery } = await readApi<{
-    delivery: { id: string; name: string; price: number; freeFrom: number | null }[];
-  }>("/checkout/options", { delivery: [] });
-  return delivery;
-}
-
 export type PublishedPage = {
   slug?: string;
   title?: string;

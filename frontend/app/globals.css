@@ -708,7 +708,7 @@
 .storefront-body .tariff-row { display:grid; grid-template-columns:minmax(0,1fr) 200px; align-items:center; min-height:60px; padding:12px 24px; border-radius:8px; font-size:15px; line-height:1.35; }
 .storefront-body .tariff-row:nth-child(even) { background:#f2f7ef; }
 .storefront-body .tariff-row>span:last-child { text-align:right; }
-.storefront-body .tariff-heading { min-height:58px; margin-bottom:10px; background:#f6f6f4!important; color:#77796f; }
+.storefront-body .tariff-heading { min-height:58px; margin-bottom:10px; background:#e9f2ec!important; color:#344a3c; font-weight:600; }
 .storefront-body .delivery-facts { display:grid; grid-template-columns:1fr 1fr; gap:36px; margin-top:54px; }
 .storefront-body .delivery-facts h2 { margin:0 0 24px; font-size:18px; }
 .storefront-body .delivery-facts p { min-height:66px; margin:0; font-size:15px; line-height:1.4; }
@@ -1298,6 +1298,27 @@
 .storefront-body .home-package-tabs button.active { background: #f5f5f5; }
 .storefront-body .home-product-banner::before { background: #f5f5f5; }
 .storefront-body .home-product-banner::after { background-image: none; }
+.storefront-body .social-coming-soon {
+  display:flex; align-items:center; justify-content:space-between; gap:28px; min-height:220px;
+  padding:34px 42px; overflow:hidden; border:1px solid color-mix(in srgb, var(--green) 28%, transparent);
+  border-radius:30px; color:var(--black); background:var(--biege);
+}
+.storefront-body .home-social > .social-coming-soon { grid-column:1 / -1; width:100%; }
+.storefront-body .social-coming-soon-copy { max-width:620px; }
+.storefront-body .social-coming-soon-kicker { display:block; margin-bottom:12px; color:var(--green); font-size:11px; font-weight:600; letter-spacing:.14em; }
+.storefront-body .social-coming-soon h2 { margin:0 0 12px; font-family:Forum,Georgia,serif; font-size:clamp(25px,3vw,38px); font-weight:400; line-height:1.15; }
+.storefront-body .social-coming-soon p { max-width:460px; margin:0; color:var(--muted); font-size:15px; line-height:1.5; }
+.storefront-body .social-coming-soon-art { flex:0 0 220px; width:220px; color:var(--green); opacity:.8; }
+.storefront-body .content-page .social-coming-soon { margin:30px 0; }
+.storefront-body .footer-social-note { color:var(--muted); font-size:14px; }
+@media (max-width:620px) {
+  .storefront-body .social-coming-soon { min-height:0; padding:24px; gap:12px; border-radius:24px; }
+  .storefront-body .social-coming-soon-art { flex-basis:110px; width:110px; }
+  .storefront-body .social-coming-soon p { font-size:13px; }
+}
+@media (max-width:420px) {
+  .storefront-body .social-coming-soon-art { flex-basis:76px; width:76px; margin-right:-18px; }
+}
 .storefront-body .home-help-card ol li::before { color: #047857; }
 .storefront-body .home-help-card ol li,
 .storefront-body .home-help-phones a,
@@ -1338,8 +1359,7 @@
 .storefront-body .catalog-title-band { background: #f5f5f5; }
 .storefront-body .content-title-band { background: #f5f5f5; }
 .storefront-body .catalog-title-inner h1 { color: #171717; }
-.storefront-body .tariff-row:nth-child(even),
-.storefront-body .tariff-heading { background: #f5f5f5 !important; }
+.storefront-body .tariff-row:nth-child(even) { background: #f5f5f5 !important; }
 .storefront-body .home-assistance-banner article:last-child { background: #171717; }
 .storefront-body .home-assistance-banner article:last-child h2 { color: #ecfdf5; }
 .storefront-body .choice-grid a,
@@ -1439,4 +1459,24 @@
 .storefront-body .v-header .v-open-catalog-menu-btn-desktop:focus-visible {
   outline: 2px solid #171717 !important;
   outline-offset: 2px !important;
+}
+
+/* Home polish: center product cutouts and keep each mission icon's full artwork visible. */
+.storefront-body .home-category img { left:50%; transform:translateX(-50%); }
+.storefront-body .home-mission-item img {
+  width:96px;
+  height:96px;
+  margin:0 0 42px;
+  padding:0;
+  border-radius:0;
+  background:transparent;
+  object-fit:contain;
+}
+@media (max-width:768px) {
+  .storefront-body .home-mission-item img {
+    width:64px;
+    height:64px;
+    flex:0 0 64px;
+    margin:0;
+  }
 }
