@@ -179,9 +179,10 @@ function AuthFrame({
 }) {
   return (
     <main className="admin-auth-page">
-      <form className="admin-auth-card" onSubmit={onSubmit}>
+      <form className="admin-auth-card" method="post" onSubmit={onSubmit}>
         <h1>{title}</h1>
         <p className="admin-auth-brand">Завод «Фаворит»</p>
+        <noscript>Для отправки формы включите JavaScript.</noscript>
         {children}
       </form>
       <style jsx>{`

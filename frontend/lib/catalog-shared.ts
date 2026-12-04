@@ -13,7 +13,6 @@ export type ProductVariant = {
   id: string;
   name: string;
   sku: string;
-  price: number;
   attributes: Record<string, string>;
 };
 
@@ -24,7 +23,6 @@ export type Product = {
   path: string;
   name: string;
   sku: string;
-  price: number;
   description: string;
   images: string[];
   attributes: Record<string, string>;

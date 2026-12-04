@@ -1,0 +1,4 @@
+volumes:
+  postgres_data: !override {}
+  redis_data: !override {}
+  uploads_data: !override {}

@@ -40,7 +40,8 @@ export function ContactForm() {
 
   return <section className="contact-form-wrap">
     <h2>Обратная связь</h2>
-    <form className="contact-request-form" onSubmit={submit}>
+    <form className="contact-request-form" method="post" onSubmit={submit}>
+      <noscript>Для отправки формы включите JavaScript.</noscript>
       <label className="sr-only" htmlFor="contact-name">Имя</label>
       <input id="contact-name" name="name" placeholder="Имя" required maxLength={120} autoComplete="name" />
       <label className="sr-only" htmlFor="contact-phone">Телефон</label>
