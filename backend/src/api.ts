@@ -15,6 +15,7 @@ import express, {
 import { SignJWT, jwtVerify } from "jose";
 import type { RedisClientType } from "redis";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import { normalizePublicImage } from "./public-image.js";
 import {
   createContactRequestHandler,
   getContactRequestHandler,
@@ -30,6 +31,7 @@ type CartItem = {
 };
 const COOKIE = "favorit_guest";
 const TTL = 60 * 60 * 24 * 30;
+const MAX_CART_ITEMS = 100;
 const ADMIN_SESSION_TTL = 30 * 60;
 const ADMIN_ISSUER = "favorit-admin";
 const ADMIN_AUDIENCE = "favorit-admin-api";
@@ -138,21 +140,27 @@ async function verifyAdminPassword(password: string, encoded: string) {
 type AdminRequest = Request & {
   adminSession?: { id: string; email: string; jti: string };
 };
-const publicProduct = (p: any) => ({
+const adminProduct = (p: any) => ({
   ...p,
   images: Array.isArray(p.images) ? p.images : [],
   attributes:
     p.attributes && typeof p.attributes === "object" ? p.attributes : {},
   variants: p.variants ?? [],
 });
+const publicProduct = (p: any) => ({
+  id: p.id, categoryId: p.categoryId, slug: p.slug, path: p.path,
+  name: p.name, sku: p.sku, description: p.description,
+  images: Array.isArray(p.images) ? p.images : [],
+  attributes: p.attributes && typeof p.attributes === "object" ? p.attributes : {},
+  active: p.active,
+  variants: (p.variants ?? []).map((v: any) => ({
+    id: v.id, name: v.name, sku: v.sku, attributes: v.attributes,
+  })),
+});
 
-function catalogFacets(rows: { price: number; attributes: unknown }[]) {
-  let minPrice: number | null = null;
-  let maxPrice: number | null = null;
+function catalogFacets(rows: { attributes: unknown }[]) {
   const valuesByKey = new Map<string, Map<string, number>>();
-  for (const { price, attributes } of rows) {
-    minPrice = minPrice === null ? price : Math.min(minPrice, price);
-    maxPrice = maxPrice === null ? price : Math.max(maxPrice, price);
+  for (const { attributes } of rows) {
     if (!attributes || typeof attributes !== "object" || Array.isArray(attributes))
       continue;
     for (const [key, value] of Object.entries(attributes)) {
@@ -165,8 +173,6 @@ function catalogFacets(rows: { price: number; attributes: unknown }[]) {
   }
   const order = new Intl.Collator("ru", { numeric: true });
   return {
-    minPrice,
-    maxPrice,
     attributes: [...valuesByKey].sort(([a], [b]) => order.compare(a, b))
       .map(([key, counts]) => ({
         key,
@@ -179,6 +185,10 @@ function catalogFacets(rows: { price: number; attributes: unknown }[]) {
 export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
   const router = Router({ caseSensitive: true });
   router.use((req, res, next) => {
+    if (["/cart", "/orders", "/payments"].some((path) => req.path === path || req.path.startsWith(`${path}/`))) {
+      res.setHeader("Cache-Control", "private, no-store");
+      res.vary("Cookie");
+    }
     if (req.path === "/admin" || req.path.startsWith("/admin/")) {
       res.setHeader("Cache-Control", "no-store");
       if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
@@ -214,13 +224,13 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
     }
     next();
   });
-  async function guest(req: Request, res: Response) {
+  async function guest(req: Request, res: Response, refresh = true) {
     let sid = getCookie(req, COOKIE);
     if (!sid || !/^[A-Za-z0-9_-]{40,}$/.test(sid)) {
       sid = token();
       setCookie(req, res, COOKIE, sid, TTL);
     }
-    await redis.expire(`cart:${digest(sid)}`, TTL);
+    if (refresh) await redis.expire(`cart:${digest(sid)}`, TTL);
     return sid;
   }
   async function readCart(sid: string): Promise<CartItem[]> {
@@ -234,7 +244,9 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
     }
   }
   async function writeCart(sid: string, items: CartItem[]) {
-    await redis.setEx(`cart:${digest(sid)}`, TTL, JSON.stringify(items));
+    const key = `cart:${digest(sid)}`;
+    if (items.length) await redis.setEx(key, TTL, JSON.stringify(items));
+    else await redis.del(key);
   }
   async function cartLock<T>(sid: string, work: () => Promise<T>): Promise<T> {
     const key = `cart-lock:${digest(sid)}`,
@@ -256,31 +268,30 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
   }
   async function cartJson(sid: string) {
     const entries = await readCart(sid);
+    if (!entries.length) return { items: [], count: 0 };
+    const products = await prisma.product.findMany({
+      where: { id: { in: [...new Set(entries.map((item) => item.productId))] }, active: true },
+      include: { variants: { where: { active: true } } },
+    });
+    const productsById = new Map(products.map((product) => [product.id, product]));
     const items = [];
     for (const item of entries) {
-      const product = await prisma.product.findUnique({
-        where: { id: item.productId },
-        include: { variants: { where: { active: true } } },
-      });
+      const product = productsById.get(item.productId);
       if (!product || !product.active) continue;
       const variant = item.variantId
         ? product.variants.find((v) => v.id === item.variantId)
         : undefined;
       if (item.variantId && !variant) continue;
-      const unitPrice = variant?.price ?? product.price;
       items.push({
         lineId: item.lineId,
         productId: product.id,
         variantId: variant?.id,
         product: publicProduct(product),
         quantity: item.quantity,
-        unitPrice,
-        total: unitPrice * item.quantity,
       });
     }
     return {
       items,
-      subtotal: items.reduce((s, i) => s + i.total, 0),
       count: items.reduce((s, i) => s + i.quantity, 0),
     };
   }
@@ -402,22 +413,12 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
             attributes: { path: [attr], ...(bracket ? { equals: val } : { string_contains: val }) },
           });
       }
-      const minPrice = str(req.query.minPrice);
-      const maxPrice = str(req.query.maxPrice);
-      if (minPrice && rubles(Number(minPrice))) filters.push({ price: { gte: Number(minPrice) } });
-      if (maxPrice && rubles(Number(maxPrice))) filters.push({ price: { lte: Number(maxPrice) } });
       const where = { ...scope, AND: filters };
       const sort = str(req.query.sort);
       const orderBy: Prisma.ProductOrderByWithRelationInput =
-        sort === "price_asc"
-          ? { price: "asc" }
-          : sort === "price_desc"
-            ? { price: "desc" }
-            : sort === "name"
-              ? { name: "asc" }
-              : sort === "popular"
-                ? { orderLines: { _count: "desc" } }
-                : { createdAt: "desc" };
+        sort === "name" ? { name: "asc" }
+          : sort === "popular" ? { orderLines: { _count: "desc" } }
+            : { createdAt: "desc" };
       const [total, rows, facetRows] = await Promise.all([
         prisma.product.count({ where }),
         prisma.product.findMany({
@@ -428,7 +429,7 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
           take: limit,
         }),
         includeFacets
-          ? prisma.product.findMany({ where: scope, select: { price: true, attributes: true } })
+          ? prisma.product.findMany({ where: scope, select: { attributes: true } })
           : undefined,
       ]);
       res.json({
@@ -475,7 +476,9 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
   });
   router.post("/cart/items", async (req, res, next) => {
     try {
-      const sid = await guest(req, res);
+      if (!(await limited(`cart-write:${digest(req.ip ?? "")}`, 300, 900)))
+        return fail(res, 429, "Слишком много изменений корзины");
+      const sid = await guest(req, res, false);
       const productId = str(req.body?.productId, 100),
         variantId = str(req.body?.variantId, 100),
         quantity = Number(req.body?.quantity ?? 1);
@@ -495,14 +498,17 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
         (variantId && !p.variants.some((v) => v.id === variantId && v.active))
       )
         return fail(res, 404, "Товар или вариант не найден");
-      await cartLock(sid, async () => {
+      const added = await cartLock(sid, async () => {
         const items = await readCart(sid);
         const old = items.find(
           (i) =>
             i.productId === productId &&
             i.variantId === (variantId || undefined),
         );
+        if (!items.length && !(await limited(`cart-create:${digest(req.ip ?? "")}`, 30, 86400)))
+          return "limited";
         if (old) old.quantity = Math.min(99, old.quantity + quantity);
+        else if (items.length >= MAX_CART_ITEMS) return "full";
         else
           items.push({
             lineId: token().slice(0, 24),
@@ -511,7 +517,10 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
             quantity,
           });
         await writeCart(sid, items);
+        return "ok";
       });
+      if (added === "limited") return fail(res, 429, "Слишком много новых корзин");
+      if (added === "full") return fail(res, 400, "В корзине не может быть больше 100 позиций");
       res.json(await cartJson(sid));
     } catch (e) {
       next(e);
@@ -519,6 +528,8 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
   });
   router.patch("/cart/items/:lineId", async (req, res, next) => {
     try {
+      if (!(await limited(`cart-write:${digest(req.ip ?? "")}`, 300, 900)))
+        return fail(res, 429, "Слишком много изменений корзины");
       const sid = await guest(req, res),
         q = Number(req.body?.quantity);
       if (!Number.isInteger(q) || q < 1 || q > 99)
@@ -540,15 +551,14 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
   });
   router.delete("/cart/items/:lineId", async (req, res, next) => {
     try {
-      const sid = await guest(req, res);
-      await cartLock(
-        sid,
-        async () =>
-          await writeCart(
-            sid,
-            (await readCart(sid)).filter((i) => i.lineId !== req.params.lineId),
-          ),
-      );
+      if (!(await limited(`cart-write:${digest(req.ip ?? "")}`, 300, 900)))
+        return fail(res, 429, "Слишком много изменений корзины");
+      const sid = await guest(req, res, false);
+      await cartLock(sid, async () => {
+        const items = await readCart(sid);
+        const remaining = items.filter((i) => i.lineId !== req.params.lineId);
+        if (remaining.length !== items.length) await writeCart(sid, remaining);
+      });
       res.json(await cartJson(sid));
     } catch (e) {
       next(e);
@@ -742,7 +752,6 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
       number: o.number,
       status: o.status,
       paymentStatus: o.paymentStatus,
-      total: o.total,
       ...(o.payment?.status === "pending"
         ? { paymentUrl: `/payment/${o.payment.reference}` }
         : {}),
@@ -792,7 +801,6 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
         return fail(res, 404, "Платёж не найден");
       res.json({
         orderId: p.orderId,
-        amount: p.amount,
         status: p.status,
         testOnly: true,
       });
@@ -887,11 +895,7 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
     const secret = adminJwtSecret();
     if (!secret) return fail(res, 503, "Вход недоступен");
     const { email, password } = readCredentials(req);
-    const [ipAllowed, accountAllowed] = await Promise.all([
-      limited(`admin-login-ip:${digest(req.ip ?? "")}`, 25, 900),
-      limited(`admin-login-email:${digest(email)}`, 12, 900),
-    ]);
-    if (!ipAllowed || !accountAllowed)
+    if (!(await limited(`admin-login-ip:${digest(req.ip ?? "")}`, 25, 900)))
       return fail(res, 429, "Слишком много попыток входа");
     if (!validAdminEmail(email) || password.length > 512 || passwordLength(password) > 256)
       return fail(res, 401, "Неверные учётные данные");
@@ -928,6 +932,17 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
   router.use("/admin", admin);
   router.get("/admin/contact-requests", listContactRequestsHandler(prisma));
   router.get("/admin/contact-requests/:id", getContactRequestHandler(prisma));
+  router.delete("/admin/contact-requests/:id", async (req, res, next) => {
+    try {
+      const result = await prisma.contactRequest.deleteMany({
+        where: { id: req.params.id },
+      });
+      if (!result.count) return fail(res, 404, "Обращение не найдено");
+      res.status(204).end();
+    } catch (e) {
+      next(e);
+    }
+  });
   router.get("/admin/categories", async (_req, res, next) => {
     try {
       const items = await prisma.category.findMany({
@@ -1065,7 +1080,7 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
         }),
         prisma.product.count({ where }),
       ]);
-      res.json({ items: items.map(publicProduct), total });
+      res.json({ items: items.map(adminProduct), total });
     } catch (e) {
       next(e);
     }
@@ -1126,7 +1141,7 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
         },
         include: { variants: true },
       });
-      res.status(201).json(publicProduct(p));
+      res.status(201).json(adminProduct(p));
     } catch (e: any) {
       if (e?.code === "P2002")
         return fail(res, 409, "Артикул или URL уже используется");
@@ -1140,7 +1155,7 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
         include: { variants: true },
       });
       if (!p) return fail(res, 404, "Товар не найден");
-      res.json(publicProduct(p));
+      res.json(adminProduct(p));
     } catch (e) {
       next(e);
     }
@@ -1184,7 +1199,7 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
         data.path = `${c.path}${slug}/`;
       }
       res.json(
-        publicProduct(
+        adminProduct(
           await prisma.product.update({
             where: { id: p.id },
             data,
@@ -1206,6 +1221,19 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
         where: { id: p.id },
         data: { active: false },
       });
+      res.status(204).end();
+    } catch (e) {
+      next(e);
+    }
+  });
+  router.delete("/admin/products/:id/permanent", async (req, res, next) => {
+    try {
+      const product = await prisma.product.findUnique({
+        where: { id: req.params.id },
+        select: { id: true },
+      });
+      if (!product) return fail(res, 404, "Товар не найден");
+      await prisma.product.delete({ where: { id: product.id } });
       res.status(204).end();
     } catch (e) {
       next(e);
@@ -1256,44 +1284,19 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
       next(e);
     }
   });
-  router.get("/admin/payments", async (_req, res, next) => {
+  router.delete("/admin/orders/:id/permanent", async (req, res, next) => {
     try {
-      const items = await prisma.payment.findMany({
-        include: {
-          order: {
-            select: {
-              id: true,
-              number: true,
-              total: true,
-              paymentStatus: true,
-              createdAt: true,
-            },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-      });
-      res.json({ items, total: items.length });
-    } catch (e) {
-      next(e);
-    }
-  });
-  router.get("/admin/payments/:id", async (req, res, next) => {
-    try {
-      const item = await prisma.payment.findUnique({
+      const order = await prisma.order.findUnique({
         where: { id: req.params.id },
-        include: {
-          order: {
-            select: {
-              id: true,
-              number: true,
-              total: true,
-              paymentStatus: true,
-            },
-          },
-        },
+        select: { id: true },
       });
-      if (!item) return fail(res, 404, "Платёж не найден");
-      res.json(item);
+      if (!order) return fail(res, 404, "Заказ не найден");
+      await prisma.$transaction(async (tx) => {
+        await tx.payment.deleteMany({ where: { orderId: order.id } });
+        await tx.orderLine.deleteMany({ where: { orderId: order.id } });
+        await tx.order.delete({ where: { id: order.id } });
+      });
+      res.status(204).end();
     } catch (e) {
       next(e);
     }
@@ -1336,6 +1339,17 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
           data,
         }),
       );
+    } catch (e) {
+      next(e);
+    }
+  });
+  router.delete("/admin/delivery/:id", async (req, res, next) => {
+    try {
+      const result = await prisma.deliveryOption.deleteMany({
+        where: { id: req.params.id },
+      });
+      if (!result.count) return fail(res, 404, "Тариф доставки не найден");
+      res.status(204).end();
     } catch (e) {
       next(e);
     }
@@ -1392,7 +1406,10 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
   });
   router.delete("/admin/pages/:id", async (req, res, next) => {
     try {
-      await prisma.contentPage.delete({ where: { id: req.params.id } });
+      const result = await prisma.contentPage.deleteMany({
+        where: { id: req.params.id },
+      });
+      if (!result.count) return fail(res, 404, "Страница не найдена");
       res.status(204).end();
     } catch (e) {
       next(e);
@@ -1491,7 +1508,7 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
         if (!Buffer.isBuffer(req.body) || req.body.length < 12)
           return fail(res, 400, "Передайте изображение размером до 8 МБ");
         const b: Buffer = req.body;
-        let ext = "";
+        let ext: "" | "jpg" | "png" | "webp" | "gif" = "";
         if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) ext = "jpg";
         else if (
           b
@@ -1510,10 +1527,18 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
         )
           ext = "gif";
         if (!ext) return fail(res, 415, "Формат изображения не поддерживается");
+        let normalized: Buffer;
+        try {
+          normalized = await normalizePublicImage(b, ext === "jpg" ? "jpeg" : ext);
+        } catch (e) {
+          if (e instanceof Error && e.message === "Animated PNG (APNG) is not supported")
+            return fail(res, 415, "Анимированный PNG не поддерживается. Используйте GIF или WebP");
+          return fail(res, 415, "Формат изображения не поддерживается");
+        }
         const filename = `${randomBytes(20).toString("hex")}.${ext}`,
           dir = process.env.UPLOAD_DIR ?? "/app/uploads";
         await mkdir(dir, { recursive: true });
-        await writeFile(join(dir, filename), b, { flag: "wx", mode: 0o644 });
+        await writeFile(join(dir, filename), normalized, { flag: "wx", mode: 0o644 });
         res.status(201).json({ url: `/uploads/${filename}` });
       } catch (e) {
         next(e);

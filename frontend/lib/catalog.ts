@@ -1,7 +1,7 @@
 import "server-only";
 import { referenceCategories, type Category, type Product, type ProductList } from "@/lib/catalog-shared";
 
-const internalOrigin = (process.env.API_INTERNAL_URL || "http://127.0.0.1:8081").replace(/\/$/, "");
+const internalOrigin = (process.env.API_INTERNAL_URL || "http://127.0.0.1:8080").replace(/\/$/, "");
 
 async function readApi<T>(path: string, fallback: T): Promise<T> {
   try {

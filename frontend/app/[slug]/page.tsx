@@ -17,12 +17,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { slug } = await params;
+  if (slug === "vakansii") notFound();
   if (isAdminEntrySlug(slug)) {
     if (await hasAdminSession()) redirect("/admin");
     const available = await isAdminBootstrapAvailable();
     return <AdminLoginForm registrationUrl={available ? `/${slug}/register` : undefined} />;
   }
-  if (!knownContentRoute(slug)) notFound();
   const content = await getPublishedPage(slug);
+  // Known pages keep their existing layouts and fallback copy. Other root
+  // slugs resolve only when an active page was created in the admin.
+  if (!knownContentRoute(slug) && !content) notFound();
   return <ContentPage slug={slug} content={content} />;
 }

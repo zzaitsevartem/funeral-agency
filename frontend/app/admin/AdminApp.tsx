@@ -1,9 +1,58 @@
 "use client";
 
-import { Admin, Resource } from "react-admin";
-import { useState } from "react";
+import {
+  Admin,
+  Button,
+  Layout,
+  Resource,
+  defaultDarkTheme,
+  defaultLightTheme,
+  useDataProvider,
+  useNotify,
+  useRecordContext,
+  useRefresh,
+} from "react-admin";
+import { createTheme } from "@mui/material/styles";
+import { type ComponentProps, useRef, useState } from "react";
+import { useFormContext } from "react-hook-form";
 
 const apiUrl = "/api/admin";
+const adminLightTheme = createTheme(defaultLightTheme, {
+  palette: {
+    primary: { main: "#171717" },
+    secondary: { main: "#047857" },
+    background: { default: "#f5f5f5", paper: "#ffffff" },
+    text: { primary: "#171717", secondary: "#525252" },
+    divider: "#d4d4d4",
+  },
+});
+const adminDarkTheme = createTheme(defaultDarkTheme, {
+  palette: {
+    primary: { main: "#ffffff" },
+    secondary: { main: "#34d399" },
+    background: { default: "#171717", paper: "#242424" },
+    text: { primary: "#f5f5f5", secondary: "#a3a3a3" },
+    divider: "#404040",
+  },
+});
+function AdminLayout(props: ComponentProps<typeof Layout>) {
+  return (
+    <Layout
+      {...props}
+      sx={{
+        width: "100%",
+        maxWidth: "100vw",
+        minWidth: 0,
+        overflowX: "hidden",
+        "& .RaLayout-appFrame, & .RaLayout-contentWithSidebar, & .RaLayout-content": {
+          width: "100%",
+          minWidth: 0,
+        },
+        "& .RaLayout-content": { overflowX: "hidden" },
+      }}
+    />
+  );
+}
 async function getResourceItems(resource: string) {
   const response = await fetch(`${apiUrl}/${resource}?page=1&limit=100`, {
     credentials: "include",
@@ -295,11 +344,6 @@ const russian = {
       page: { list: "Заказы", edit: "Заказ" },
       notifications: { updated: "Статус заказа сохранён" },
     },
-    payments: {
-      name: "Платежи",
-      action: { show: "Открыть", list: "К списку" },
-      page: { list: "Платежи", show: "Платёж" },
-    },
     delivery: {
       name: "Тарифы доставки",
       action: { edit: "Изменить", list: "К списку" },
@@ -341,7 +385,12 @@ const russian = {
       search: "Поиск",
       export: "Экспорт",
     },
-    navigation: { no_results: "Ничего не найдено" },
+    navigation: {
+      no_results: "Ничего не найдено",
+      page_rows_per_page: "Строк на странице:",
+      page_range_info: "%{offsetBegin}–%{offsetEnd} из %{total}",
+      partial_page_range_info: "%{offsetBegin}–%{offsetEnd}",
+    },
     page: { dashboard: "Обзор", loading: "Загрузка…", error: "Ошибка" },
     notification: {
       updated: "Изменения сохранены",
@@ -398,6 +447,9 @@ function AdminApp() {
       dataProvider={dataProvider as any}
       authProvider={authProvider as any}
       i18nProvider={i18nProvider as any}
+      layout={AdminLayout}
+      lightTheme={adminLightTheme}
+      darkTheme={adminDarkTheme}
       disableTelemetry
       loginPage={false}
     >
@@ -419,7 +471,6 @@ function AdminApp() {
         show={OrderShow}
         edit={OrderEdit}
       />
-      <Resource name="payments" list={PaymentList} show={PaymentShow} />
       <Resource name="delivery" list={DeliveryList} edit={DeliveryEdit} />
       <Resource
         name="pages"
@@ -454,17 +505,39 @@ import {
   SimpleShowLayout,
   EditButton,
   ShowButton,
-  DeleteButton,
   required,
   FunctionField,
   ReferenceField,
-  useRecordContext,
 } from "react-admin";
 
 function ProductList() {
   return (
-    <List>
-      <Datagrid rowClick="edit">
+    <List
+      sx={{
+        width: "100%",
+        minWidth: 0,
+        overflowX: "hidden",
+        "& .RaList-main": { width: "100%", minWidth: 0 },
+        "& .RaList-content": {
+          width: "100%",
+          minWidth: 0,
+          overflowX: "auto",
+        },
+        "& .MuiTablePagination-root": { maxWidth: "100%", overflowX: "auto" },
+        "& .MuiTablePagination-displayedRows": {
+          position: "absolute",
+          width: "1px",
+          height: "1px",
+          padding: 0,
+          margin: "-1px",
+          overflow: "hidden",
+          clip: "rect(0, 0, 0, 0)",
+          whiteSpace: "nowrap",
+          border: 0,
+        },
+      }}
+    >
+      <Datagrid rowClick="edit" bulkActionButtons={false}>
         <TextField source="name" label="Название" />
         <TextField source="sku" label="Артикул" />
         <FunctionField
@@ -473,9 +546,62 @@ function ProductList() {
         />
         <BooleanField source="active" label="Опубликован" />
         <EditButton />
-        <DeleteButton label="Снять с публикации" mutationMode="pessimistic" />
+        <UnpublishButton />
+        <PermanentProductDeleteButton />
       </Datagrid>
     </List>
+  );
+}
+function UnpublishButton() {
+  const record = useRecordContext();
+  const dataProvider = useDataProvider();
+  const notify = useNotify();
+  const refresh = useRefresh();
+  if (!record) return null;
+  return (
+    <Button
+      label="Снять с публикации"
+      onClick={() => {
+        dataProvider
+          .update("products", {
+            id: record.id,
+            data: { active: false },
+            previousData: record,
+          })
+          .then(() => {
+            notify("Товар снят с публикации", { type: "info" });
+            refresh();
+          })
+          .catch((error: Error) =>
+            notify(error.message, { type: "warning" }),
+          );
+      }}
+    />
+  );
+}
+function PermanentProductDeleteButton() {
+  const record = useRecordContext();
+  const notify = useNotify();
+  const refresh = useRefresh();
+  if (!record) return null;
+  return (
+    <Button
+      label="Удалить навсегда"
+      onClick={() => {
+        if (
+          !window.confirm(
+            `Удалить «${record.name}» навсегда? Записи заказов сохранятся.`,
+          )
+        )
+          return;
+        request(`products/${encodeURIComponent(record.id)}/permanent`, "DELETE")
+          .then(() => {
+            notify("Товар удалён навсегда", { type: "info" });
+            refresh();
+          })
+          .catch((error: Error) => notify(error.message, { type: "warning" }));
+      }}
+    />
   );
 }
 function PriceInput() {
@@ -489,10 +615,38 @@ function PriceInput() {
     />
   );
 }
-function ProductFields() {
+const transliteration: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo",
+  ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m",
+  н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u",
+  ф: "f", х: "kh", ц: "ts", ч: "ch", ш: "sh", щ: "sch", ъ: "",
+  ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+};
+
+function productSlug(name: string) {
+  return [...name.toLowerCase()]
+    .map((letter) => transliteration[letter] ?? letter)
+    .join("")
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[-_]+|[-_]+$/g, "");
+}
+
+function ProductFields({ autoSlug = false }: { autoSlug?: boolean }) {
+  const { setValue } = useFormContext();
+  const slugEdited = useRef(false);
+
   return (
     <>
-      <TextInput source="name" label="Название товара" validate={required()} />
+      <TextInput
+        source="name"
+        label="Название товара"
+        validate={required()}
+        onChange={(event) => {
+          if (autoSlug && !slugEdited.current)
+            setValue("slug", productSlug(event.target.value));
+        }}
+      />
       <TextInput source="sku" label="Артикул" validate={required()} />
       <ReferenceInput
         source="categoryId"
@@ -507,7 +661,16 @@ function ProductFields() {
       </ReferenceInput>
       <PriceInput />
       <TextInput source="description" label="Описание" multiline fullWidth />
-      <TextInput source="slug" label="Адрес страницы" validate={required()} />
+      <TextInput
+        source="slug"
+        label="Часть адреса страницы"
+        placeholder="grob-standart-6-gr"
+        helperText="Создаётся из названия товара. Категория автоматически добавляется в полный адрес; поле можно изменить вручную."
+        validate={required()}
+        onChange={() => {
+          if (autoSlug) slugEdited.current = true;
+        }}
+      />
       <BooleanInput source="active" label="Опубликован" />
       <TextInput
         source="imagesText"
@@ -576,7 +739,7 @@ function ProductCreate() {
   return (
     <Create>
       <SimpleForm>
-        <ProductFields />
+        <ProductFields autoSlug />
       </SimpleForm>
     </Create>
   );
@@ -593,7 +756,7 @@ function ProductEdit() {
 function CategoryList() {
   return (
     <List>
-      <Datagrid rowClick="edit">
+      <Datagrid rowClick="edit" bulkActionButtons={false}>
         <TextField source="name" label="Название" />
         <TextField source="path" label="Адрес" />
         <ReferenceField
@@ -606,7 +769,11 @@ function CategoryList() {
         </ReferenceField>
         <NumberField source="sortOrder" label="Порядок" />
         <EditButton />
-        <DeleteButton mutationMode="pessimistic" />
+        <ConfirmResourceDeleteButton
+          resource="categories"
+          prompt={(record) => `Удалить категорию «${record.name}»? У неё не должно быть товаров или подразделов.`}
+          success="Категория удалена"
+        />
       </Datagrid>
     </List>
   );
@@ -669,7 +836,7 @@ const moneyRub = (value: number | null | undefined) =>
 function DeliveryList() {
   return (
     <List>
-      <Datagrid rowClick="edit">
+      <Datagrid rowClick="edit" bulkActionButtons={false}>
         <TextField source="name" label="Способ доставки" />
         <FunctionField
           label="Тариф"
@@ -681,6 +848,11 @@ function DeliveryList() {
         />
         <BooleanField source="active" label="Включён" />
         <EditButton />
+        <ConfirmResourceDeleteButton
+          resource="delivery"
+          prompt={(record) => `Удалить тариф «${record.name}»? Существующие заказы сохранятся.`}
+          success="Тариф доставки удалён"
+        />
       </Datagrid>
     </List>
   );
@@ -715,11 +887,41 @@ function DeliveryEdit() {
 function PageList() {
   return (
     <List>
-      <Datagrid rowClick="edit">
+      <Datagrid rowClick="edit" bulkActionButtons={false}>
         <TextField source="title" label="Заголовок" />
-        <TextField source="slug" label="Адрес" />
+        <FunctionField
+          label="Адрес"
+          render={(record: any) => {
+            const reserved = new Set([
+              "admin",
+              "cart",
+              "catalog",
+              "checkout",
+              "order",
+              "payment",
+              "personal",
+              "search",
+            ]);
+            const unavailable =
+              !record.active ||
+              reserved.has(record.slug) ||
+              /^a-[a-f0-9]{24,64}$/.test(record.slug);
+            return unavailable ? (
+              <span>/{record.slug} {!record.active ? "(не опубликована)" : "(зарезервирован)"}</span>
+            ) : (
+              <a href={`/${encodeURIComponent(record.slug)}`} target="_blank" rel="noreferrer">
+                /{record.slug}
+              </a>
+            );
+          }}
+        />
         <BooleanField source="active" label="Опубликована" />
         <EditButton />
+        <ConfirmResourceDeleteButton
+          resource="pages"
+          prompt={(record) => `Удалить страницу «${record.title}» (${record.slug}) навсегда?`}
+          success="Страница удалена"
+        />
       </Datagrid>
     </List>
   );
@@ -763,17 +965,10 @@ const orderStatusLabels: Record<string, string> = {
   completed: "Выполнен",
   cancelled: "Отменён",
 };
-const paymentStatusLabels: Record<string, string> = {
-  pending: "Ожидает оплаты",
-  paid: "Оплачен",
-  failed: "Ошибка",
-  cancelled: "Отменён",
-  refunded: "Возвращён",
-};
 function OrderList() {
   return (
     <List>
-      <Datagrid rowClick="show">
+      <Datagrid rowClick="show" bulkActionButtons={false}>
         <TextField source="number" label="№ заказа" />
         <TextField source="name" label="Покупатель" />
         <FunctionField
@@ -783,18 +978,13 @@ function OrderList() {
           }
         />
         <FunctionField
-          label="Оплата"
-          render={(record: any) =>
-            paymentStatusLabels[record.paymentStatus] ?? record.paymentStatus
-          }
-        />
-        <FunctionField
           label="Сумма"
           render={(record: any) => moneyRub(record.total)}
         />
         <DateField source="createdAt" label="Создан" />
         <ShowButton />
         <EditButton />
+        <PermanentOrderDeleteButton />
       </Datagrid>
     </List>
   );
@@ -803,12 +993,17 @@ function OrderList() {
 function ContactRequestList() {
   return (
     <List>
-      <Datagrid rowClick="show">
+      <Datagrid rowClick="show" bulkActionButtons={false}>
         <TextField source="name" label="Имя" />
         <TextField source="phone" label="Телефон" />
         <TextField source="email" label="Email" />
         <DateField source="createdAt" label="Получено" showTime />
         <ShowButton />
+        <ConfirmResourceDeleteButton
+          resource="contact-requests"
+          prompt={(record) => `Удалить обращение от ${record.name} навсегда?`}
+          success="Обращение удалено"
+        />
       </Datagrid>
     </List>
   );
@@ -848,7 +1043,6 @@ function OrderEdit() {
           choices={orderStatuses}
           validate={required()}
         />
-        <TextInput source="paymentStatus" label="Статус оплаты" disabled />
         <NumberInput source="total" label="Сумма, копейки" disabled />
       </SimpleForm>
     </Edit>
@@ -863,18 +1057,6 @@ function OrderShow() {
           label="Статус"
           render={(record: any) =>
             orderStatusLabels[record.status] ?? record.status
-          }
-        />
-        <FunctionField
-          label="Статус оплаты"
-          render={(record: any) =>
-            paymentStatusLabels[record.paymentStatus] ?? record.paymentStatus
-          }
-        />
-        <FunctionField
-          label="Способ оплаты"
-          render={(record: any) =>
-            record.paymentMethod === "online" ? "Онлайн" : "Наличные курьеру"
           }
         />
         <TextField source="name" label="Покупатель" />
@@ -902,66 +1084,58 @@ function OrderShow() {
     </Show>
   );
 }
-function PaymentList() {
+function PermanentOrderDeleteButton() {
+  const record = useRecordContext();
+  const notify = useNotify();
+  const refresh = useRefresh();
+  if (!record) return null;
   return (
-    <List>
-      <Datagrid rowClick="show">
-        <TextField source="id" label="Платёж" />
-        <TextField source="order.number" label="№ заказа" />
-        <FunctionField
-          label="Статус платежа"
-          render={(record: any) =>
-            paymentStatusLabels[record.status] ?? record.status
-          }
-        />
-        <FunctionField
-          label="Сумма"
-          render={(record: any) => moneyRub(record.amount)}
-        />
-        <DateField source="createdAt" label="Создан" />
-        <FunctionField
-          label="Метод оплаты"
-          render={(record: any) =>
-            record.method === "test" ? "Тестовая оплата" : record.method
-          }
-        />
-        <ShowButton />
-      </Datagrid>
-    </List>
-  );
-}
-function PaymentShow() {
-  return (
-    <Show>
-      <SimpleShowLayout>
-        <TextField source="id" label="Платёж" />
-        <TextField source="order.number" label="Связанный заказ" />
-        <FunctionField
-          label="Статус платежа"
-          render={(record: any) =>
-            paymentStatusLabels[record.status] ?? record.status
-          }
-        />
-        <FunctionField
-          label="Сумма"
-          render={(record: any) => moneyRub(record.amount)}
-        />
-        <FunctionField
-          label="Метод оплаты"
-          render={(record: any) =>
-            record.method === "test" ? "Тестовая оплата" : record.method
-          }
-        />
-        <DateField source="createdAt" label="Создан" />
-        <FunctionField
-          label="Режим"
-          render={(record: any) =>
-            record.method === "test" ? "Тестовый платёж" : "Только просмотр"
-          }
-        />
-      </SimpleShowLayout>
-    </Show>
+    <Button
+      label="Удалить навсегда"
+      onClick={() => {
+        if (
+          !window.confirm(
+            `Удалить заказ №${record.number} навсегда? Будут удалены связанные позиции и платёжная запись.`,
+          )
+        )
+          return;
+        request(`orders/${encodeURIComponent(record.id)}/permanent`, "DELETE")
+          .then(() => {
+            notify("Заказ удалён навсегда", { type: "info" });
+            refresh();
+          })
+          .catch((error: Error) => notify(error.message, { type: "warning" }));
+      }}
+    />
   );
 }
 
+function ConfirmResourceDeleteButton({
+  resource,
+  prompt,
+  success,
+}: {
+  resource: string;
+  prompt: (record: any) => string;
+  success: string;
+}) {
+  const record = useRecordContext();
+  const notify = useNotify();
+  const refresh = useRefresh();
+  if (!record) return null;
+  return (
+    <Button
+      label="Удалить"
+      onClick={() => {
+        if (!window.confirm(prompt(record))) return;
+        request(`${resource}/${encodeURIComponent(record.id)}`, "DELETE")
+          .then(() => {
+            notify(success, { type: "info" });
+            refresh();
+          })
+          .catch((error: Error) => notify(error.message, { type: "warning" }));
+      }}
+    />
+  );
+}
 export default AdminApp;

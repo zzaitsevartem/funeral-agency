@@ -10,3 +10,5 @@ backend/generated/
 frontend/next-env.d.ts
 .unlazy/
 .unlazy-hook-state.json
+output/
+agent/
