@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, production]
   pull_request:
-    branches: [main]
+    branches: [main, production]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frontend:
@@ -42,3 +42,57 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci --prefix backend
       - run: npm run build --prefix backend
+
+  deploy-production:
+    name: Deploy production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/production' && vars.PRODUCTION_CD_ENABLED == 'true'
+    needs: [frontend, backend]
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: favorit-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Build immutable amd64 images
+        run: |
+          docker buildx build --platform linux/amd64 --pull --load \
+            --tag "favorit-backend:${GITHUB_SHA}-amd64" backend
+          docker buildx build --platform linux/amd64 --pull --load \
+            --tag "favorit-frontend:${GITHUB_SHA}-amd64" frontend
+          docker save "favorit-backend:${GITHUB_SHA}-amd64" \
+            "favorit-frontend:${GITHUB_SHA}-amd64" | gzip -1 > "$RUNNER_TEMP/favorit-images.tar.gz"
+
+      - name: Transfer and deploy with pinned SSH host key
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          cleanup_ssh() { rm -rf "$RUNNER_TEMP/favorit-ssh"; }
+          trap cleanup_ssh EXIT
+          test -n "$DEPLOY_HOST"
+          test -n "$DEPLOY_USER"
+          test "$DEPLOY_USER" != root
+          test -n "$DEPLOY_SSH_KEY"
+          test -n "$DEPLOY_KNOWN_HOSTS"
+          install -m 700 -d "$RUNNER_TEMP/favorit-ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/favorit-ssh/id_ed25519"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/favorit-ssh/known_hosts"
+          chmod 600 "$RUNNER_TEMP/favorit-ssh/id_ed25519" "$RUNNER_TEMP/favorit-ssh/known_hosts"
+          ssh-keygen -y -f "$RUNNER_TEMP/favorit-ssh/id_ed25519" >/dev/null
+          ssh_args=(-i "$RUNNER_TEMP/favorit-ssh/id_ed25519" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$RUNNER_TEMP/favorit-ssh/known_hosts" -o ConnectTimeout=10)
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          bundle="$RUNNER_TEMP/favorit-images.tar.gz"
+          bundle_size=$(stat -c '%s' "$bundle")
+          bundle_digest=$(sha256sum "$bundle" | awk '{print $1}')
+          [[ "$bundle_size" =~ ^[1-9][0-9]{0,9}$ ]]
+          (( bundle_size <= 2147483648 ))
+          [[ "$bundle_digest" =~ ^[0-9a-f]{64}$ ]]
+          { printf '%s %s %s\n' "$GITHUB_SHA" "$bundle_size" "$bundle_digest"; cat "$bundle"; } \
+            | ssh "${ssh_args[@]}" "$target"

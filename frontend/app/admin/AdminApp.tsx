@@ -4,14 +4,17 @@ import {
   Admin,
   Button,
   Layout,
+  Menu,
   Resource,
   defaultDarkTheme,
   defaultLightTheme,
   useDataProvider,
   useNotify,
+  useGetIdentity,
   useRecordContext,
   useRefresh,
 } from "react-admin";
+import { AdminAccess } from "./AdminAccess";
 import { createTheme } from "@mui/material/styles";
 import { type ComponentProps, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
@@ -39,6 +42,7 @@ function AdminLayout(props: ComponentProps<typeof Layout>) {
   return (
     <Layout
       {...props}
+      menu={AdminMenu}
       sx={{
         width: "100%",
         maxWidth: "100vw",
@@ -51,6 +55,20 @@ function AdminLayout(props: ComponentProps<typeof Layout>) {
         "& .RaLayout-content": { overflowX: "hidden" },
       }}
     />
+  );
+}
+function AdminMenu(props: any) {
+  const { identity, isPending } = useGetIdentity();
+  return (
+    <Menu {...props}>
+      <Menu.Item to="/products" primaryText="Товары" />
+      <Menu.Item to="/categories" primaryText="Категории" />
+      <Menu.Item to="/orders" primaryText="Заказы" />
+      <Menu.Item to="/delivery" primaryText="Тарифы доставки" />
+      <Menu.Item to="/pages" primaryText="Контент" />
+      <Menu.Item to="/contact-requests" primaryText="Обращения" />
+      {!isPending && identity?.role === "owner" && <Menu.Item to="/administrators" primaryText="Доступы" />}
+    </Menu>
   );
 }
 async function getResourceItems(resource: string) {
@@ -275,7 +293,8 @@ const authProvider = {
       body: "{}",
     });
     if (!response.ok && response.status !== 401) throw new Error("Не удалось завершить сеанс");
-    window.location.replace("/");
+    const slug = window.location.pathname.match(/^\/(a-[a-f0-9]{24,64})\/admin(?:\/|$)/)?.[1];
+    window.location.replace(slug ? `/${slug}` : "/");
   },
   checkAuth: async () => {
     const response = await fetch(`${apiUrl}/session`, {
@@ -291,7 +310,7 @@ const authProvider = {
       credentials: "include",
     });
     const data = await response.json();
-    return { id: data.email, fullName: data.email };
+    return { id: data.id, fullName: data.email, role: data.role };
   },
   getPermissions: async () => null,
 };
@@ -479,6 +498,7 @@ function AdminApp() {
         edit={PageEdit}
       />
       <Resource name="contact-requests" list={ContactRequestList} show={ContactRequestShow} />
+      <Resource name="administrators" list={AdminAccess} />
     </Admin>
   );
 }

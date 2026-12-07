@@ -1,0 +1,48 @@
+services:
+  backend:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      DATABASE_URL: postgresql://favorit:${POSTGRES_PASSWORD:?Set a hex PostgreSQL password}@db:5432/favorit
+      ADMIN_ORIGIN: https://${SITE_DOMAIN:?Set the ASCII domain name}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:?Set an admin JWT secret}
+      ADMIN_BOOTSTRAP_TOKEN: ${ADMIN_BOOTSTRAP_TOKEN:?Set an admin registration token}
+      PAYMENT_MODE: offline
+      SEED_DEMO: "false"
+
+  db:
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a hex PostgreSQL password}
+
+  redis:
+    restart: unless-stopped
+
+  frontend:
+    restart: unless-stopped
+    environment:
+      ADMIN_ENTRY_SLUG: ${ADMIN_ENTRY_SLUG:?Set an admin entry slug}
+
+  nginx:
+    profiles: [local-proxy]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set the ASCII domain name}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+volumes:
+  postgres_data: !override {}
+  redis_data: !override {}
+  uploads_data: !override {}
+  caddy_data:

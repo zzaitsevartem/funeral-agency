@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 const inputStyle = {
   boxSizing: "border-box" as const,
@@ -11,7 +11,7 @@ const inputStyle = {
   fontSize: 16,
 };
 
-export function AdminLoginForm({ registrationUrl }: { registrationUrl?: string }) {
+export function AdminLoginForm({ registrationUrl, successUrl = "/admin" }: { registrationUrl?: string; successUrl?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,7 +30,7 @@ export function AdminLoginForm({ registrationUrl }: { registrationUrl?: string }
         body: JSON.stringify({ email, password }),
       });
       if (!response.ok) throw new Error("Не удалось войти. Проверьте данные.");
-      window.location.replace("/admin");
+      window.location.replace(successUrl);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -168,6 +168,52 @@ export function AdminRegisterForm() {
   );
 }
 
+export function AdminJoinForm({ slug }: { slug: string }) {
+  const [token, setToken] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [complete, setComplete] = useState(false);
+
+  useEffect(() => {
+    setToken(window.location.hash.slice(1));
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+  }, []);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/accept-invite", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, password }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Приглашение недействительно или истекло.");
+      setComplete(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось принять приглашение.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthFrame title={complete ? "Доступ создан" : "Завершить регистрацию"} onSubmit={handleSubmit}>
+      {complete ? <p>Теперь войдите с email приглашения и выбранным паролем. <a href={`/${slug}`}>Перейти ко входу</a></p> : <>
+        {!token && <p role="alert" className="auth-error">В ссылке приглашения отсутствует код. Попросите владельца отправить новую ссылку.</p>}
+        <label htmlFor="join-password" className="auth-label">Создайте пароль (минимум 15 символов)</label>
+        <input id="join-password" name="password" type="password" autoComplete="new-password" minLength={15} maxLength={256} required value={password} onChange={(event) => setPassword(event.target.value)} style={inputStyle} />
+        {error && <p role="alert" className="auth-error">{error}</p>}
+        <button className="auth-submit" type="submit" disabled={busy || !token}>{busy ? "Сохраняем…" : "Создать доступ"}</button>
+      </>}
+    </AuthFrame>
+  );
+}
+
 function AuthFrame({
   title,
   onSubmit,
@@ -185,7 +231,7 @@ function AuthFrame({
         <noscript>Для отправки формы включите JavaScript.</noscript>
         {children}
       </form>
-      <style jsx>{`
+      <style jsx global>{`
         .admin-auth-page {
           min-height: 100vh;
           display: grid;

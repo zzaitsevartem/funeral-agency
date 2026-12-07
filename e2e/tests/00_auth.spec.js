@@ -10,8 +10,13 @@ const origin = new URL(baseURL).origin;
 
 test('одноразовая регистрация, приватный вход и защита сессии', async ({ page, context }) => {
   if (!slug || !email || !password || !token) throw new Error('Test admin environment is incomplete');
-  expect((await page.goto('/admin')).status()).toBe(200);
+  expect((await page.goto('/admin')).status()).toBe(404);
+  expect((await page.goto('/a-' + '0'.repeat(32) + '/admin')).status()).toBe(404);
+  await page.goto('/' + slug);
   await expect(page.getByRole('heading', { name: 'Вход администратора' })).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('label.auth-label').first()).toHaveCSS('display', 'block');
+  await expect(page.getByRole('button', { name: 'Войти' })).toHaveCSS('background-color', 'rgb(133, 29, 42)');
   expect((await page.goto('/a-' + '0'.repeat(32))).status()).toBe(404);
   const forbiddenPayments = await context.request.get('/api/admin/payments');
   expect(forbiddenPayments.status()).toBe(401);
@@ -52,6 +57,13 @@ test('одноразовая регистрация, приватный вход
   await page.getByRole('button', { name: 'Войти' }).click();
   expect((await badLogin).status()).toBe(401);
   await login(page);
+  await expect(page).toHaveURL(new RegExp(`/${slug}/admin(?:#|$)`));
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
+  await page.goto(`/${slug}/admin#/products`);
+  await expect(page.getByRole('menuitem', { name: 'Категории' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('menuitem', { name: 'Категории' })).toBeVisible();
   const cookies = await context.cookies();
   const adminCookie = cookies.find(c => c.name === 'favorit_admin' || c.name === '__Host-favorit_admin');
   expect(adminCookie).toBeTruthy();
@@ -73,9 +85,10 @@ test('одноразовая регистрация, приватный вход
   const logout = page.waitForResponse(r => r.url().endsWith('/api/admin/logout') && r.request().method() === 'POST');
   await page.getByRole('menuitem', { name: 'Выйти' }).click();
   expect((await logout).status()).toBe(204);
+  await expect(page).toHaveURL(new RegExp(`/${slug}/?$`));
   await context.addCookies([adminCookie]);
   expect((await context.request.get('/api/admin/session')).status()).toBe(401);
-  await page.goto('/admin');
+  await page.goto('/' + slug);
   await expect(page.getByRole('heading', { name: 'Вход администратора' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Пароль').fill(password);

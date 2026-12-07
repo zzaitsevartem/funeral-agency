@@ -10,18 +10,18 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  return isAdminEntrySlug(slug)
-    ? { title: "Вход администратора", robots: { index: false, follow: false }, referrer: "no-referrer" }
-    : {};
+  if (isAdminEntrySlug(slug))
+    return { title: "Вход администратора", robots: { index: false, follow: false }, referrer: "no-referrer" };
+  return {};
 }
 
 export default async function Page({ params }: Props) {
   const { slug } = await params;
   if (slug === "vakansii") notFound();
   if (isAdminEntrySlug(slug)) {
-    if (await hasAdminSession()) redirect("/admin");
+    if (await hasAdminSession()) redirect(`/${slug}/admin`);
     const available = await isAdminBootstrapAvailable();
-    return <AdminLoginForm registrationUrl={available ? `/${slug}/register` : undefined} />;
+    return <AdminLoginForm successUrl={`/${slug}/admin`} registrationUrl={available ? `/${slug}/register` : undefined} />;
   }
   const content = await getPublishedPage(slug);
   // Known pages keep their existing layouts and fallback copy. Other root

@@ -33,6 +33,7 @@ const COOKIE = "favorit_guest";
 const TTL = 60 * 60 * 24 * 30;
 const MAX_CART_ITEMS = 100;
 const ADMIN_SESSION_TTL = 30 * 60;
+const ADMIN_INVITE_TTL = 24 * 60 * 60 * 1000;
 const ADMIN_ISSUER = "favorit-admin";
 const ADMIN_AUDIENCE = "favorit-admin-api";
 const ADMIN_ACCOUNT_ID = "primary";
@@ -138,7 +139,7 @@ async function verifyAdminPassword(password: string, encoded: string) {
 }
 
 type AdminRequest = Request & {
-  adminSession?: { id: string; email: string; jti: string };
+  adminSession?: { id: string; email: string; role: string; jti: string };
 };
 const adminProduct = (p: any) => ({
   ...p,
@@ -302,18 +303,22 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
       return fail(res, 401, "Требуется вход администратора");
 
     let jti: string;
+    let accountId: string;
     try {
       const { payload } = await jwtVerify(sessionToken, secret, {
         algorithms: ["HS256"],
         typ: "JWT",
         issuer: ADMIN_ISSUER,
         audience: ADMIN_AUDIENCE,
-        subject: ADMIN_ACCOUNT_ID,
         maxTokenAge: ADMIN_SESSION_TTL,
-        requiredClaims: ["iat", "exp", "jti"],
+        requiredClaims: ["iat", "exp", "jti", "sub"],
       });
-      if (!payload.jti || !/^[a-zA-Z0-9_-]{43}$/.test(payload.jti))
+      if (
+        typeof payload.sub !== "string" || !payload.sub ||
+        !payload.jti || !/^[a-zA-Z0-9_-]{43}$/.test(payload.jti)
+      )
         return fail(res, 401, "Требуется вход администратора");
+      accountId = payload.sub;
       jti = payload.jti;
     } catch {
       return fail(res, 401, "Требуется вход администратора");
@@ -321,13 +326,14 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
 
     try {
       const activeSession = await redis.get(`admin-session:${jti}`);
-      if (activeSession !== ADMIN_ACCOUNT_ID)
+      if (activeSession !== accountId)
         return fail(res, 401, "Требуется вход администратора");
       const account = await prisma.adminAccount.findUnique({
-        where: { id: ADMIN_ACCOUNT_ID },
-        select: { id: true, email: true },
+        where: { id: accountId },
+        select: { id: true, email: true, role: true },
       });
-      if (!account) return fail(res, 401, "Требуется вход администратора");
+      if (!account || !["owner", "admin"].includes(account.role))
+        return fail(res, 401, "Требуется вход администратора");
       req.adminSession = { ...account, jti };
       next();
     } catch {
@@ -342,6 +348,11 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
     );
     return Number(count) <= max;
   }
+  const ownerOnly = (req: Request, res: Response, next: NextFunction) => {
+    if ((req as AdminRequest).adminSession?.role !== "owner")
+      return fail(res, 403, "Доступ владельца обязателен");
+    next();
+  };
 
   router.post("/contact-requests", async (req, res, next) => {
     try {
@@ -880,13 +891,58 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
     const passwordHash = await hashAdminPassword(password);
     try {
       const account = await prisma.adminAccount.create({
-        data: { id: ADMIN_ACCOUNT_ID, email, passwordHash },
+        data: { id: ADMIN_ACCOUNT_ID, email, passwordHash, role: "owner" },
         select: { email: true },
       });
       res.status(201).json(account);
     } catch (error) {
       if (typeof error === "object" && error && "code" in error && error.code === "P2002")
         return fail(res, 409, "Регистрация уже закрыта");
+      throw error;
+    }
+  });
+
+  router.post("/admin/accept-invite", async (req, res) => {
+    const tokenValue = req.body?.token;
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+    if (
+      typeof tokenValue !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(tokenValue) ||
+      password.length > 512 || passwordLength(password) < 15 || passwordLength(password) > 256
+    ) return fail(res, 400, "Проверьте ссылку и пароль");
+    if (!(await limited(`admin-invite-accept:${digest(req.ip ?? "")}`, 8, 600)))
+      return fail(res, 429, "Слишком много попыток");
+
+    const tokenHash = digest(tokenValue);
+    const now = new Date();
+    const invite = await prisma.adminInvite.findUnique({ where: { tokenHash } });
+    if (!invite || invite.claimedAt || invite.expiresAt <= now)
+      return fail(res, 400, "Приглашение недействительно или истекло");
+    if (activeScrypt >= MAX_ACTIVE_SCRYPT)
+      return fail(res, 503, "Регистрация временно недоступна");
+    const passwordHash = await hashAdminPassword(password);
+    try {
+      const account = await prisma.$transaction(async (tx) => {
+        const claimed = await tx.adminInvite.updateMany({
+          where: { id: invite.id, claimedAt: null, expiresAt: { gt: now } },
+          data: { claimedAt: now },
+        });
+        if (!claimed.count) throw new Error("INVITE_ALREADY_CLAIMED");
+        return tx.adminAccount.create({
+          data: {
+            id: randomBytes(18).toString("hex"),
+            email: invite.email,
+            passwordHash,
+            role: "admin",
+          },
+          select: { id: true, email: true, role: true },
+        });
+      });
+      res.status(201).json(account);
+    } catch (error) {
+      if (error instanceof Error && error.message === "INVITE_ALREADY_CLAIMED")
+        return fail(res, 400, "Приглашение недействительно или истекло");
+      if (typeof error === "object" && error && "code" in error && error.code === "P2002")
+        return fail(res, 409, "Пользователь с таким email уже существует");
       throw error;
     }
   });
@@ -918,10 +974,10 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
       .sign(secret);
     await redis.setEx(`admin-session:${jti}`, ADMIN_SESSION_TTL, account.id);
     setCookie(req, res, adminCookieName(req), jwt, ADMIN_SESSION_TTL);
-    res.json({ email: account.email });
+    res.json({ id: account.id, email: account.email, role: account.role });
   });
   router.get("/admin/session", admin, (req: AdminRequest, res) => {
-    res.json({ email: req.adminSession!.email });
+    res.json({ id: req.adminSession!.id, email: req.adminSession!.email, role: req.adminSession!.role });
   });
   router.post("/admin/logout", admin, async (req: AdminRequest, res) => {
     await redis.del(`admin-session:${req.adminSession!.jti}`);
@@ -930,6 +986,92 @@ export function createApiRouter(prisma: DB, redis: RedisClientType): Router {
   });
 
   router.use("/admin", admin);
+  router.get("/admin/accounts", ownerOnly, async (_req, res, next) => {
+    try {
+      const items = await prisma.adminAccount.findMany({
+        select: { id: true, email: true, role: true, createdAt: true },
+        orderBy: [{ role: "asc" }, { email: "asc" }],
+      });
+      res.json({ items });
+    } catch (error) {
+      next(error);
+    }
+  });
+  router.delete("/admin/accounts/:id", ownerOnly, async (req, res, next) => {
+    const accountId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    if (accountId === (req as AdminRequest).adminSession?.id)
+      return fail(res, 400, "Нельзя отозвать собственный доступ");
+    try {
+      const removed = await prisma.adminAccount.deleteMany({
+        where: { id: accountId, role: "admin" },
+      });
+      if (!removed.count) return fail(res, 404, "Администратор не найден");
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
+  router.get("/admin/invites", ownerOnly, async (_req, res, next) => {
+    try {
+      const items = await prisma.adminInvite.findMany({
+        where: { claimedAt: null },
+        select: { id: true, email: true, expiresAt: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+      });
+      const now = new Date();
+      res.json({ items: items.map((item) => ({ ...item, expired: item.expiresAt <= now })) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  router.post("/admin/invites", ownerOnly, async (req, res, next) => {
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    if (!validAdminEmail(email)) return fail(res, 400, "Укажите корректный email");
+    if (!(await limited(`admin-invite-create:${digest(req.ip ?? "")}`, 10, 600)))
+      return fail(res, 429, "Слишком много приглашений");
+    try {
+      const account = await prisma.adminAccount.findUnique({ where: { email }, select: { id: true } });
+      if (account) return fail(res, 409, "Пользователь с таким email уже существует");
+      const now = new Date();
+      await prisma.adminInvite.deleteMany({
+        where: { email, claimedAt: null, expiresAt: { lte: now } },
+      });
+      const existing = await prisma.adminInvite.findFirst({
+        where: { email, claimedAt: null, expiresAt: { gt: now } },
+        select: { id: true },
+      });
+      if (existing) return fail(res, 409, "Для этого email уже есть активное приглашение");
+
+      const tokenValue = randomBytes(32).toString("base64url");
+      const invite = await prisma.adminInvite.create({
+        data: {
+          email,
+          tokenHash: digest(tokenValue),
+          createdBy: (req as AdminRequest).adminSession!.id,
+          expiresAt: new Date(now.getTime() + ADMIN_INVITE_TTL),
+        },
+        select: { id: true, email: true, expiresAt: true },
+      });
+      // The secret is returned once so the owner can share it in a URL fragment.
+      res.status(201).json({ ...invite, token: tokenValue });
+    } catch (error) {
+      if (typeof error === "object" && error && "code" in error && error.code === "P2002")
+        return fail(res, 409, "Для этого email уже есть активное приглашение");
+      next(error);
+    }
+  });
+  router.delete("/admin/invites/:id", ownerOnly, async (req, res, next) => {
+    const inviteId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    try {
+      const removed = await prisma.adminInvite.deleteMany({
+        where: { id: inviteId, claimedAt: null },
+      });
+      if (!removed.count) return fail(res, 404, "Приглашение не найдено");
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
   router.get("/admin/contact-requests", listContactRequestsHandler(prisma));
   router.get("/admin/contact-requests/:id", getContactRequestHandler(prisma));
   router.delete("/admin/contact-requests/:id", async (req, res, next) => {

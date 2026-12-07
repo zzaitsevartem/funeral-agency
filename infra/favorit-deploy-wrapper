@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+fail() { echo "$*" >&2; exit 1; }
+[[ $# == 0 ]] || fail "Arguments are not accepted"
+[[ -z ${SSH_ORIGINAL_COMMAND:-} ]] || fail "Commands are not accepted"
+
+IFS= read -r -n 128 header || fail "Missing or oversized deployment header"
+[[ $header =~ ^([0-9a-f]{40})\ ([1-9][0-9]{0,9})\ ([0-9a-f]{64})$ ]] || fail "Invalid deployment header"
+sha=${BASH_REMATCH[1]}
+size=${BASH_REMATCH[2]}
+digest=${BASH_REMATCH[3]}
+(( size <= 2147483648 )) || fail "Image bundle exceeds the 2 GiB limit"
+
+root=/opt/favorit
+staging="$root/deploy-staging"
+script=/usr/local/libexec/favorit-deploy-production.sh
+[[ -d $root && ! -L $root ]] || fail "Production directory is unavailable"
+[[ $(stat -c '%u' "$root") == 0 ]] || fail "Production directory must be root-owned"
+[[ -f $script && ! -L $script && -x $script && $(stat -c '%u' "$script") == 0 ]] || fail "Root-owned deploy script is unavailable"
+script_mode=$(stat -c '%a' "$script")
+[[ $script_mode =~ ^[0-7]{3,4}$ ]] || fail "Cannot verify deploy script permissions"
+(( (8#$script_mode & 18) == 0 )) || fail "Deploy script cannot be group- or world-writable"
+[[ ! -L $staging ]] || fail "Deployment staging directory cannot be a symlink"
+install -d -o root -g root -m 700 "$staging"
+[[ $(stat -c '%u:%a' "$staging") == 0:700 ]] || fail "Deployment staging must be root-owned and private"
+
+docker_root=$(docker info --format '{{.DockerRootDir}}')
+[[ -d $docker_root ]] || fail "Cannot determine Docker storage location"
+bundle_kib=$(((size + 1023) / 1024))
+load_headroom_kib=$(((1073741824 + 1023) / 1024))
+post_load_reserve_kib=$(((536870912 + 1023) / 1024))
+require_space() {
+  path=$1
+  required_kib=$2
+  available_kib=$(df -Pk "$path" | awk 'END {print $4}')
+  [[ $available_kib =~ ^[0-9]+$ ]] || fail "Cannot determine production disk space"
+  (( available_kib >= required_kib )) || fail "Insufficient disk space on $path for the image bundle, measured load allowance and 512 MiB reserve"
+}
+if [[ $(stat -c '%d' "$root") == "$(stat -c '%d' "$docker_root")" ]]; then
+  require_space "$root" "$((bundle_kib + load_headroom_kib + post_load_reserve_kib))"
+else
+  require_space "$root" "$((bundle_kib + post_load_reserve_kib))"
+  require_space "$docker_root" "$((load_headroom_kib + post_load_reserve_kib))"
+fi
+
+exec 9>/run/lock/favorit-deploy.lock
+flock -n 9 || fail "Another deployment is running"
+partial=$(mktemp "$staging/.bundle-${sha}.XXXXXX")
+probe=$(mktemp "$staging/.probe-${sha}.XXXXXX")
+trap 'rm -f -- "$partial" "$probe"' EXIT
+timeout 20m head -c "$size" > "$partial" || fail "Image bundle stream ended early or timed out"
+[[ $(stat -c '%s' "$partial") == "$size" ]] || fail "Image bundle size does not match header"
+[[ $(sha256sum "$partial" | awk '{print $1}') == "$digest" ]] || fail "Image bundle digest mismatch"
+timeout 10 head -c 1 > "$probe" || fail "Could not verify end of deployment stream"
+[[ $(stat -c '%s' "$probe") == 0 ]] || fail "Unexpected data after image bundle"
+
+bundle="$staging/favorit-images-${sha}.tar.gz"
+[[ ! -e $bundle ]] || fail "A bundle for this release is already staged"
+mv "$partial" "$bundle"
+partial=
+rm -f -- "$probe"
+trap - EXIT
+exec "$script" "$sha"

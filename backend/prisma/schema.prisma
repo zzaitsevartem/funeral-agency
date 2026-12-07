@@ -12,7 +12,20 @@ model AdminAccount {
   id           String   @id
   email        String   @unique
   passwordHash String
+  role         String   @default("admin")
   createdAt    DateTime @default(now())
+}
+
+model AdminInvite {
+  id        String   @id @default(cuid())
+  email     String
+  tokenHash String   @unique
+  createdBy String
+  expiresAt DateTime
+  claimedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([email, claimedAt, expiresAt])
 }
 
 model Category {

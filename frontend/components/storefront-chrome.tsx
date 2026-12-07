@@ -20,7 +20,8 @@ const sourceStyles = [
 export function StorefrontChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/") ||
-    /^\/a-[a-f0-9]{24,64}(?:\/register)?\/?$/.test(pathname);
+    /^\/a-[a-f0-9]{24,64}(?:\/(?:register|join))?\/?$/.test(pathname) ||
+    /^\/a-[a-f0-9]{24,64}\/admin(?:\/|$)/.test(pathname);
 
   useEffect(() => {
     document.body.classList.toggle("storefront-body", !isAdmin);
